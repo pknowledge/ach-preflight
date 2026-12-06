@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free ACH Control Totals &amp; Entry Hash Calculator — ACH Preflight</title>
+  <meta name="description" content="Calculate NACHA batch and file control totals: entry/addenda counts, entry hash (Mod 10^10), total debits, total credits, and 10-line block counts locally in your browser." />
+  <link rel="canonical" href="https://achpreflight.com/ach-control-totals.html" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span> ACH Preflight</a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="nacha-decoder.html">Decoder</a>
+        <a href="ach-control-totals.html" class="active">Totals</a>
+        <a href="ach-comparator.html">Compare</a>
+        <a href="aba-routing-checker.html">Routing</a>
+        <a href="ach-return-codes.html">Return Codes</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● 100% Client-Side Control Totals &amp; Entry Hash</div>
+        <h1>ACH Control Totals Calculator</h1>
+        <p>Compute NACHA Batch Control (Record <code>8</code>) and File Control (Record <code>9</code>) values — entry counts, entry hashes (Mod 10<sup>10</sup>), total credits/debits, and block counts.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:12px">
+      <div class="wrap" style="max-width:920px">
+        <div class="card" style="margin-bottom:18px">
+          <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px">
+            <strong>Paste ACH Content</strong>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn sm" id="sampleBtn">Load Sample</button>
+              <button type="button" class="btn sm primary" id="calcBtn">Calculate Totals</button>
+            </div>
+          </div>
+          <textarea id="totInput" rows="8" class="mono" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;resize:vertical" placeholder="Paste NACHA .ach content..."></textarea>
+        </div>
+
+        <div id="totOut" hidden>
+          <div class="table-wrap" style="margin-bottom:18px">
+            <table>
+              <thead><tr><th>Batch</th><th>Entries + Addenda</th><th>Computed Entry Hash</th><th>Total Debits</th><th>Total Credits</th></tr></thead>
+              <tbody id="totRows"></tbody>
+            </table>
+          </div>
+          <div id="fileSummary" class="card" style="margin-bottom:18px"></div>
+        </div>
+
+        <div class="callout">
+          <div>
+            <h3>Auto-Repair Mismatched Control Totals</h3>
+            <p><strong>ACH Preflight Desktop</strong> automatically recalculates batch/file control totals and 10-line block padding with 1-click Auto-Fix.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Desktop App →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight by CodeBind</div>
+      <div class="foot-links">
+        <a href="ach-validator.html">Validator</a>
+        <a href="nacha-decoder.html">Decoder</a>
+        <a href="ach-comparator.html">File Comparator</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { analyzeAch, formatMoney } from './core/ach.js';
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const pad = (s, n) => String(s).padEnd(n, ' ').slice(0, n);
+    const inp = document.getElementById('totInput');
+    const out = document.getElementById('totOut');
+    const rowsEl = document.getElementById('totRows');
+    const fileEl = document.getElementById('fileSummary');
+
+    function sampleText() {
+      const l1 = '101 021000021 1234567892612071200A094101' + pad('JPMORGAN CHASE', 23) + pad('ACME WIDGETS INC', 23) + pad('', 8);
+      const l5 = '5220' + pad('ACME WIDGETS INC', 16) + pad('', 20) + pad('1234567890', 10) + 'PPD' + pad('PAYROLL', 10) + '261207261207   1021000020000001';
+      const l6a = '622021000021' + pad('123456789', 17) + '0000150000' + pad('EMP001', 15) + pad('JANE DOE', 22) + '  0021000020000001';
+      const l6b = '622111000614' + pad('987654321', 17) + '0000200000' + pad('EMP002', 15) + pad('JOHN SMITH', 22) + '  0021000020000002';
+      const l8 = '82200000020013200063000000000000000000350000' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '021000020000001';
+      const l9 = '9000001000001000000020013200063000000000000000000350000' + pad('', 39);
+      return [l1, l5, l6a, l6b, l8, l9, '9'.repeat(94), '9'.repeat(94), '9'.repeat(94), '9'.repeat(94)].join('\n');
+    }
+
+    function calculate() {
+      if (!inp.value.trim()) { out.hidden = true; return; }
+      const r = analyzeAch(inp.value);
+      out.hidden = false;
+      rowsEl.innerHTML = r.batches.map((b, i) => {
+        const c = b.computed || {};
+        return `<tr>
+          <td>#${esc(b.header?.batchNumber || i + 1)} (${esc(b.header?.secCode || '')})</td>
+          <td class="mono">${c.entryAddendaCount ?? 0}</td>
+          <td class="mono">${String(c.entryHash ?? 0).padStart(10, '0')}</td>
+          <td class="mono">${formatMoney(c.totalDebit ?? 0)}</td>
+          <td class="mono">${formatMoney(c.totalCredit ?? 0)}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="5">No batches found.</td></tr>';
+      const s = r.summary;
+      const blocks = Math.ceil(r.lines.length / 10);
+      fileEl.innerHTML = `<strong>File Control Summary:</strong> <span class="mono">${s.batchCount} batch(es) · ${blocks} block(s) (${r.lines.length} lines) · ${s.entryCount} entries + ${s.addendaCount} addenda · Debits ${formatMoney(s.totalDebitCents)} · Credits ${formatMoney(s.totalCreditCents)}</span>`;
+    }
+
+    document.getElementById('calcBtn').addEventListener('click', calculate);
+    document.getElementById('sampleBtn').addEventListener('click', () => { inp.value = sampleText(); calculate(); });
+  </script>
+</body>
+</html>

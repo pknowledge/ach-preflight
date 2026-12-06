@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free ACH File Comparator (Compare Two NACHA Files) — ACH Preflight</title>
+  <meta name="description" content="Compare two NACHA .ach payroll or vendor files side-by-side in your browser to see added, removed, and changed payment amounts or routing numbers." />
+  <link rel="canonical" href="https://achpreflight.com/ach-comparator.html" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span> ACH Preflight</a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="nacha-decoder.html">Decoder</a>
+        <a href="ach-control-totals.html">Totals</a>
+        <a href="ach-comparator.html" class="active">Compare</a>
+        <a href="aba-routing-checker.html">Routing</a>
+        <a href="ach-return-codes.html">Return Codes</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● 100% Client-Side Payroll &amp; Batch Comparison</div>
+        <h1>ACH File Comparator</h1>
+        <p>Compare an earlier <code>.ach</code> batch against a newly generated file locally in your browser to spot added, removed, or modified payments before bank upload.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:12px">
+      <div class="wrap" style="max-width:980px">
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px;flex-wrap:wrap">
+          <button type="button" class="btn sm" id="sampleBtn">Load Sample Comparison</button>
+          <button type="button" class="btn sm primary" id="cmpBtn">Compare Files</button>
+        </div>
+        <div class="grid-2" style="margin-bottom:18px">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <strong>File A (Previous Batch)</strong>
+              <label class="btn sm" style="margin:0">Open… <input type="file" id="fileA" accept=".ach,.txt,.dat,.nacha" hidden /></label>
+            </div>
+            <textarea id="inpA" rows="7" class="mono" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;resize:vertical" placeholder="Paste File A..."></textarea>
+          </div>
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <strong>File B (New Batch)</strong>
+              <label class="btn sm" style="margin:0">Open… <input type="file" id="fileB" accept=".ach,.txt,.dat,.nacha" hidden /></label>
+            </div>
+            <textarea id="inpB" rows="7" class="mono" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;resize:vertical" placeholder="Paste File B..."></textarea>
+          </div>
+        </div>
+
+        <div id="cmpOut" hidden>
+          <div id="cmpSummary" class="card" style="margin-bottom:14px"></div>
+          <div class="table-wrap" style="margin-bottom:20px">
+            <table>
+              <thead><tr><th>Change</th><th>Receiver</th><th>Routing</th><th>File A Amount</th><th>File B Amount</th></tr></thead>
+              <tbody id="cmpRows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="callout">
+          <div>
+            <h3>Manage Multi-Client Batches Safely Offline</h3>
+            <p>Save encrypted <code>.achproj</code> projects, merge batches, and store payees in an AES-256-GCM vault with <strong>ACH Preflight Desktop</strong>.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Desktop App →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight by CodeBind</div>
+      <div class="foot-links">
+        <a href="ach-validator.html">Validator</a>
+        <a href="nacha-decoder.html">Decoder</a>
+        <a href="ach-control-totals.html">Control Totals</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { analyzeAch, formatMoney } from './core/ach.js';
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const pad = (s, n) => String(s).padEnd(n, ' ').slice(0, n);
+    const inpA = document.getElementById('inpA');
+    const inpB = document.getElementById('inpB');
+    const out = document.getElementById('cmpOut');
+    const sumEl = document.getElementById('cmpSummary');
+    const rowsEl = document.getElementById('cmpRows');
+
+    function makeSample(amt1, includeSecond, addThird) {
+      const l1 = '101 021000021 1234567892612071200A094101' + pad('JPMORGAN CHASE', 23) + pad('ACME WIDGETS INC', 23) + pad('', 8);
+      const l5 = '5220' + pad('ACME WIDGETS INC', 16) + pad('', 20) + pad('1234567890', 10) + 'PPD' + pad('PAYROLL', 10) + '261207261207   1021000020000001';
+      const rows = [
+        '622021000021' + pad('123456789', 17) + String(amt1).padStart(10, '0') + pad('EMP001', 15) + pad('JANE DOE', 22) + '  0021000020000001',
+      ];
+      if (includeSecond) rows.push('622111000614' + pad('987654321', 17) + '0000200000' + pad('EMP002', 15) + pad('JOHN SMITH', 22) + '  0021000020000002');
+      if (addThird) rows.push('622321070780' + pad('55500011', 17) + '0000312500' + pad('EMP003', 15) + pad('MARIA GARCIA', 22) + '  0021000020000003');
+      const l8 = '8220' + String(rows.length).padStart(6, '0') + '0002100002000000000000000000000000' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '021000020000001';
+      const l9 = '9000001000001' + String(rows.length).padStart(8, '0') + '0002100002000000000000000000000000' + pad('', 39);
+      return [l1, l5, ...rows, l8, l9].join('\n');
+    }
+
+    const keyFor = (e) => `${(e.receiverName || '').trim()}|${e.routing}|${(e.dfiAccountNumber || '').trim()}`;
+
+    function compare() {
+      if (!inpA.value.trim() || !inpB.value.trim()) { out.hidden = true; return; }
+      const a = analyzeAch(inpA.value);
+      const b = analyzeAch(inpB.value);
+      out.hidden = false;
+
+      const entriesA = a.batches.flatMap((x) => x.entries);
+      const entriesB = b.batches.flatMap((x) => x.entries);
+      const mapA = new Map(entriesA.map((e) => [keyFor(e), e]));
+      const mapB = new Map(entriesB.map((e) => [keyFor(e), e]));
+      const diffs = [];
+
+      for (const [k, ea] of mapA) {
+        const eb = mapB.get(k);
+        if (!eb) diffs.push({ kind: 'REMOVED', name: ea.receiverName, routing: ea.routing, a: formatMoney(ea.amountCents), b: '—' });
+        else if (ea.amountCents !== eb.amountCents) diffs.push({ kind: 'CHANGED', name: ea.receiverName, routing: ea.routing, a: formatMoney(ea.amountCents), b: formatMoney(eb.amountCents) });
+      }
+      for (const [k, eb] of mapB) {
+        if (!mapA.has(k)) diffs.push({ kind: 'ADDED', name: eb.receiverName, routing: eb.routing, a: '—', b: formatMoney(eb.amountCents) });
+      }
+
+      const creditDiff = b.summary.totalCreditCents - a.summary.totalCreditCents;
+      const debitDiff = b.summary.totalDebitCents - a.summary.totalDebitCents;
+      sumEl.innerHTML = `<div style="display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between">
+        <div><strong>${diffs.length} difference(s) found</strong> (${entriesA.length} → ${entriesB.length} entries)</div>
+        <div class="mono">Credits Δ: ${creditDiff >= 0 ? '+' : ''}${formatMoney(creditDiff)} · Debits Δ: ${debitDiff >= 0 ? '+' : ''}${formatMoney(debitDiff)}</div>
+      </div>`;
+
+      rowsEl.innerHTML = diffs.map((d) => `<tr>
+        <td><strong>${d.kind}</strong></td>
+        <td>${esc(d.name)}</td>
+        <td class="mono">${esc(d.routing)}</td>
+        <td class="mono">${esc(d.a)}</td>
+        <td class="mono">${esc(d.b)}</td>
+      </tr>`).join('') || '<tr><td colspan="5">All entries match identically.</td></tr>';
+    }
+
+    document.getElementById('cmpBtn').addEventListener('click', compare);
+    document.getElementById('sampleBtn').addEventListener('click', () => {
+      inpA.value = makeSample(150000, true, false);
+      inpB.value = makeSample(175000, false, true);
+      compare();
+    });
+    document.getElementById('fileA').addEventListener('change', async (ev) => { const f = ev.target.files?.[0]; if (f) inpA.value = await f.text(); });
+    document.getElementById('fileB').addEventListener('change', async (ev) => { const f = ev.target.files?.[0]; if (f) inpB.value = await f.text(); });
+  </script>
+</body>
+</html>
