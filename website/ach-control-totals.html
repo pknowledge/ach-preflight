@@ -58,6 +58,16 @@
           <div id="fileSummary" class="card" style="margin-bottom:18px"></div>
         </div>
 
+        <div class="grid-2" style="margin-bottom:20px">
+          <div class="card">
+            <h3>How NACHA Control Totals Are Calculated</h3>
+            <p>For each batch, Record <code>8</code> must match the exact count of Type 6 entries + Type 7 addenda, the sum of 8-digit receiving DFI routing prefixes modulo <code>10^10</code> (Entry Hash), and the exact cent totals for debits and credits. Record <code>9</code> summarizes all batches plus the 10-line block count.</p>
+          </div>
+          <div class="card">
+            <h3>Common Control Total Errors</h3>
+            <p>Deleting or editing an entry line manually without updating Record <code>8</code> and Record <code>9</code> causes immediate bank rejection. Use <a href="ach-validator.html">ACH Validator</a> to check your file, or <a href="downloads.html">ACH Preflight Desktop</a> to auto-recalculate totals.</p>
+          </div>
+        </div>
         <div class="callout">
           <div>
             <h3>Auto-Repair Mismatched Control Totals</h3>

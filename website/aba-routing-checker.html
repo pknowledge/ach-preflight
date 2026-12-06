@@ -44,6 +44,16 @@
           <div id="abaResult" style="margin-top:16px"></div>
         </div>
 
+        <div class="grid-2" style="margin-bottom:20px">
+          <div class="card">
+            <h3>How ABA Routing Check-Digit Validation Works</h3>
+            <p>Every 9-digit US ABA routing number ends with a Mod-10 check digit calculated from the first 8 digits using weights <code>3, 7, 1, 3, 7, 1, 3, 7</code>. If the weighted sum plus the 9th digit is not divisible by 10, the routing number has a typo and will be rejected by your bank.</p>
+          </div>
+          <div class="card">
+            <h3>Limitations &amp; Next Steps</h3>
+            <p>A valid checksum confirms mathematical format only — it does not verify that a bank account is open or funded. Test full payment files in our <a href="ach-validator.html">Online ACH Validator</a> or run <code>$0.00</code> prenotes in <a href="downloads.html">ACH Preflight Desktop</a>.</p>
+          </div>
+        </div>
         <div class="callout">
           <div>
             <h3>Validate Full ACH Files Offline</h3>
