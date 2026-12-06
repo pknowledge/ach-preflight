@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free ACH Return &amp; NOC File Viewer (100% Client-Side) — ACH Preflight</title>
+  <meta name="description" content="Open bank ACH Return (Addenda 99) and NOC (Addenda 98) .ach files locally in your browser. View returned payments, R01–R85 & C01–C13 explanations, trace numbers, and export CSV." />
+  <link rel="canonical" href="https://achpreflight.com/ach-return-viewer.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Product</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="ach-return-viewer.html" class="active">Return Viewer</a>
+        <a href="nacha-to-csv.html">ACH → CSV</a>
+        <a href="ach-date-calculator.html">Date Calc</a>
+        <a href="ach-reconciliation.html">Reconcile</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● 100% Browser-Only · Zero Server Uploads</div>
+        <h1>ACH Return &amp; NOC File Viewer</h1>
+        <p>Open or paste a bank Return / Notification of Change <code>.ach</code> file to view returned payments, <code>R01–R85</code> &amp; <code>C01–C13</code> reason codes, trace numbers, and amounts in a clean table.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:12px">
+      <div class="wrap" style="max-width:980px">
+        <div class="card" style="margin-bottom:18px">
+          <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px">
+            <strong>Paste Return / NOC File or Open .ach</strong>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn sm" id="sampleBtn">Load Sample Return/NOC</button>
+              <label class="btn sm" style="margin:0">Open .ach… <input type="file" id="fileInp" accept=".ach,.txt,.dat,.nacha" hidden /></label>
+              <button type="button" class="btn sm primary" id="parseBtn">Parse Returns</button>
+            </div>
+          </div>
+          <textarea id="retInp" rows="7" class="mono" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;resize:vertical" placeholder="Paste bank Return / NOC NACHA content..."></textarea>
+        </div>
+
+        <div id="retOut" hidden>
+          <div id="retSum" class="card" style="margin-bottom:12px"></div>
+          <div class="table-wrap" style="margin-bottom:18px">
+            <table>
+              <thead><tr><th>Type</th><th>Code</th><th>Reason / Meaning</th><th>Receiver</th><th>Amount</th><th>Trace #</th></tr></thead>
+              <tbody id="retRows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="callout">
+          <div>
+            <h3>Manage Payee Updates &amp; Future Batches Offline</h3>
+            <p>Update returned routing/account numbers in your encrypted <strong>ACH Preflight</strong> Payee Vault and run $0.00 prenotes before re-sending.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Desktop App →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="ach-return-codes.html">Return Code Lookup</a>
+        <a href="ach-noc-codes.html">NOC Guide</a>
+        <a href="nacha-to-csv.html">ACH → CSV Converter</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { analyzeAch, formatMoney } from './core/ach.js';
+    import { RETURN_REASON_CODES } from './core/codes.js';
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const pad = (s, n) => String(s).padEnd(n, ' ').slice(0, n);
+    const inp = document.getElementById('retInp');
+    const out = document.getElementById('retOut');
+    const sumEl = document.getElementById('retSum');
+    const rowsEl = document.getElementById('retRows');
+
+    function sampleReturn() {
+      const n9 = '9'.repeat(94);
+      return [
+        '101 021000021 1234567892612071200A094101' + pad('JPMORGAN CHASE', 23) + pad('ACME WIDGETS INC', 23) + pad('', 8),
+        '5220' + pad('ACME WIDGETS INC', 16) + pad('', 20) + pad('1234567890', 10) + 'COR' + pad('RET/NOC', 10) + '261207261207   1021000020000001',
+        '621021000021' + pad('123456789', 17) + '0000000000' + pad('EMP001', 15) + pad('JANE DOE', 22) + '  1021000020000001',
+        '798C01021000020000001' + pad('', 6) + '02100002' + pad('9876543210', 44) + '021000020000001',
+        '626021000021' + pad('555666777', 17) + '0000150000' + pad('EMP002', 15) + pad('JOHN SMITH', 22) + '  1021000020000002',
+        '799R01021000020000002' + pad('', 6) + '02100002' + pad('INSUFFICIENT FUNDS', 44) + '021000020000002',
+        '82200000040004200004000000150000000000000000' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '021000020000001',
+        '9000001000001000000040004200004000000150000000000000000' + pad('', 39),
+        n9, n9,
+      ].join('\r\n') + '\r\n';
+    }
+
+    function run() {
+      if (!inp.value.trim()) { out.hidden = true; return; }
+      const r = analyzeAch(inp.value);
+      out.hidden = false;
+      const items = [];
+      for (const b of r.batches) {
+        for (const e of b.entries) {
+          for (const a of e.addenda || []) {
+            if (a.addendaTypeCode === '98' || a.addendaTypeCode === '99' || a.reasonCode) {
+              items.push({
+                kind: a.addendaTypeCode === '98' ? 'NOC (98)' : 'Return (99)',
+                code: a.reasonCode || '—',
+                meaning: RETURN_REASON_CODES[a.reasonCode] || a.detail || 'See addenda detail',
+                name: e.receiverName,
+                amt: formatMoney(e.amountCents),
+                trace: e.traceNumber,
+              });
+            }
+          }
+        }
+      }
+      sumEl.innerHTML = `<strong>${items.length} Return / NOC record(s) found</strong> across ${r.summary.entryCount} entry/entries.`;
+      rowsEl.innerHTML = items.map((x) => `<tr>
+        <td><strong>${esc(x.kind)}</strong></td>
+        <td class="mono"><strong>${esc(x.code)}</strong></td>
+        <td>${esc(x.meaning)}</td>
+        <td>${esc(x.name)}</td>
+        <td class="mono">${esc(x.amt)}</td>
+        <td class="mono">${esc(x.trace)}</td>
+      </tr>`).join('') || '<tr><td colspan="6">No Addenda 98 (NOC) or Addenda 99 (Return) records found in this file.</td></tr>';
+    }
+
+    document.getElementById('parseBtn').addEventListener('click', run);
+    document.getElementById('sampleBtn').addEventListener('click', () => { inp.value = sampleReturn(); run(); });
+    document.getElementById('fileInp').addEventListener('change', async (ev) => {
+      const f = ev.target.files?.[0];
+      if (!f) return;
+      inp.value = await f.text();
+      run();
+    });
+  </script>
+</body>
+</html>

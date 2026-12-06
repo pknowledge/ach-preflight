@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free ACH Reconciliation Tool (CSV Payroll vs NACHA .ach) — ACH Preflight</title>
+  <meta name="description" content="Reconcile a payroll or vendor CSV list against a generated NACHA .ach file locally in your browser to find missing, extra, or mismatched payment amounts." />
+  <link rel="canonical" href="https://achpreflight.com/ach-reconciliation.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Product</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="ach-return-viewer.html">Return Viewer</a>
+        <a href="nacha-to-csv.html">ACH → CSV</a>
+        <a href="ach-date-calculator.html">Date Calc</a>
+        <a href="ach-reconciliation.html" class="active">Reconcile</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● 100% Browser-Only · Payroll &amp; AP Audit</div>
+        <h1>ACH Reconciliation Tool</h1>
+        <p>Match your expected payment CSV (<code>Name, Amount</code>) against an exported <code>.ach</code> file locally to catch missing, extra, or mismatched payments before bank upload.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:12px">
+      <div class="wrap" style="max-width:980px">
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px">
+          <button type="button" class="btn sm" id="sampleBtn">Load Sample Reconciliation</button>
+          <button type="button" class="btn sm primary" id="recBtn">Reconcile Now</button>
+        </div>
+        <div class="grid-2" style="margin-bottom:18px">
+          <div class="card">
+            <strong>1. Expected CSV (Name, Amount)</strong>
+            <textarea id="recCsv" rows="7" class="mono" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;margin-top:8px" placeholder="JANE DOE,2450.75&#10;JOHN SMITH,1983.20"></textarea>
+          </div>
+          <div class="card">
+            <strong>2. Generated NACHA .ach Content</strong>
+            <textarea id="recAch" rows="7" class="mono" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;margin-top:8px" placeholder="Paste NACHA .ach file..."></textarea>
+          </div>
+        </div>
+
+        <div id="recOut" hidden>
+          <div id="recSum" class="card" style="margin-bottom:12px"></div>
+          <div class="table-wrap" style="margin-bottom:20px">
+            <table>
+              <thead><tr><th>Status</th><th>Name</th><th>Expected CSV ($)</th><th>ACH File ($)</th></tr></thead>
+              <tbody id="recRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="ach-comparator.html">ACH File Comparator</a>
+        <a href="nacha-to-csv.html">ACH → CSV</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { analyzeAch, formatMoney } from './core/ach.js';
+    import { parseCsv } from './core/ach-tools.js';
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const pad = (s, n) => String(s).padEnd(n, ' ').slice(0, n);
+    const csvInp = document.getElementById('recCsv');
+    const achInp = document.getElementById('recAch');
+    const out = document.getElementById('recOut');
+    const sumEl = document.getElementById('recSum');
+    const rowsEl = document.getElementById('recRows');
+
+    function loadSample() {
+      csvInp.value = 'Name,Amount\nJANE DOE,2450.75\nJOHN SMITH,1983.20\nMARIA GARCIA,3125.00';
+      const n9 = '9'.repeat(94);
+      achInp.value = [
+        '101 021000021 1234567892612071200A094101' + pad('JPMORGAN CHASE', 23) + pad('ACME WIDGETS INC', 23) + pad('', 8),
+        '5220' + pad('ACME WIDGETS INC', 16) + pad('', 20) + pad('1234567890', 10) + 'PPD' + pad('PAYROLL', 10) + '261207261207   1021000020000001',
+        '622021000021' + pad('000123456789', 17) + '0000245075' + pad('EMP001', 15) + pad('JANE DOE', 22) + '  0021000020000001',
+        '622111000614' + pad('9876543210', 17) + '0000190000' + pad('EMP002', 15) + pad('JOHN SMITH', 22) + '  0021000020000002',
+        '622026009593' + pad('7788990011', 17) + '0000500000' + pad('EXT001', 15) + pad('EXTRA VENDOR', 22) + '  0021000020000003',
+        '82200000030015800628000000000000000000935075' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '021000020000001',
+        '9000001000001000000030015800628000000000000000000935075' + pad('', 39),
+        n9, n9, n9,
+      ].join('\r\n') + '\r\n';
+      reconcile();
+    }
+
+    function reconcile() {
+      if (!csvInp.value.trim() || !achInp.value.trim()) { out.hidden = true; return; }
+      const { rows } = parseCsv(csvInp.value);
+      const start = /name/i.test(rows[0]?.[0] || '') ? 1 : 0;
+      const expected = new Map();
+      for (const r of rows.slice(start)) {
+        const name = String(r[0] ?? '').trim().toUpperCase();
+        const cents = Math.round(Number(String(r[1] ?? '0').replace(/[$,\s]/g, '')) * 100);
+        if (name) expected.set(name, (expected.get(name) || 0) + (Number.isFinite(cents) ? cents : 0));
+      }
+      const ach = analyzeAch(achInp.value);
+      const actual = new Map();
+      for (const b of ach.batches) {
+        for (const e of b.entries) {
+          const name = (e.receiverName || '').trim().toUpperCase();
+          actual.set(name, (actual.get(name) || 0) + Number(e.amountCents || 0));
+        }
+      }
+      const allNames = new Set([...expected.keys(), ...actual.keys()]);
+      const results = [];
+      let mismatches = 0;
+      for (const name of allNames) {
+        const ex = expected.get(name);
+        const ac = actual.get(name);
+        let status = 'MATCHED';
+        if (ex === undefined) { status = 'EXTRA IN ACH'; mismatches++; }
+        else if (ac === undefined) { status = 'MISSING FROM ACH'; mismatches++; }
+        else if (ex !== ac) { status = 'AMOUNT MISMATCH'; mismatches++; }
+        results.push({ status, name, ex, ac });
+      }
+      out.hidden = false;
+      sumEl.innerHTML = `<strong>${mismatches ? `${mismatches} discrepancy(ies) found` : '✓ 100% Reconciled'}</strong> · Expected ${expected.size} payee(s) vs ${actual.size} in ACH.`;
+      rowsEl.innerHTML = results.map((r) => `<tr>
+        <td><strong>${r.status}</strong></td>
+        <td>${esc(r.name)}</td>
+        <td class="mono">${r.ex !== undefined ? formatMoney(r.ex) : '—'}</td>
+        <td class="mono">${r.ac !== undefined ? formatMoney(r.ac) : '—'}</td>
+      </tr>`).join('');
+    }
+
+    document.getElementById('recBtn').addEventListener('click', reconcile);
+    document.getElementById('sampleBtn').addEventListener('click', loadSample);
+  </script>
+</body>
+</html>

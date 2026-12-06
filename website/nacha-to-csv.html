@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free NACHA (.ach) to Excel / CSV Converter &amp; Viewer — ACH Preflight</title>
+  <meta name="description" content="Convert NACHA .ach files to Excel-ready CSV locally in your browser. Searchable payee table, optional account masking, and formula-injection protection." />
+  <link rel="canonical" href="https://achpreflight.com/nacha-to-csv.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Product</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="ach-return-viewer.html">Return Viewer</a>
+        <a href="nacha-to-csv.html" class="active">ACH → CSV</a>
+        <a href="ach-date-calculator.html">Date Calc</a>
+        <a href="ach-reconciliation.html">Reconcile</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● 100% Browser-Only · Excel-Safe CSV Export</div>
+        <h1>NACHA to Excel / CSV Converter &amp; Viewer</h1>
+        <p>Inspect any <code>.ach</code> file as a searchable spreadsheet table and export an Excel-ready CSV locally with optional account masking.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:12px">
+      <div class="wrap" style="max-width:980px">
+        <div class="card" style="margin-bottom:18px">
+          <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px">
+            <strong>Paste ACH Content or Open .ach</strong>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <label style="font-size:13px"><input type="checkbox" id="maskChk" checked /> Mask accounts</label>
+              <button type="button" class="btn sm" id="sampleBtn">Load Sample</button>
+              <label class="btn sm" style="margin:0">Open .ach… <input type="file" id="fileInp" accept=".ach,.txt,.dat,.nacha" hidden /></label>
+              <button type="button" class="btn sm primary" id="viewBtn">View &amp; Convert</button>
+            </div>
+          </div>
+          <textarea id="csvAchInp" rows="6" class="mono" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;resize:vertical" placeholder="Paste NACHA .ach content..."></textarea>
+        </div>
+
+        <div id="csvOut" hidden>
+          <div style="display:flex;gap:10px;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+            <input id="tblSearch" type="search" style="flex:1;min-width:220px;padding:9px 12px;border:1px solid var(--border-strong);border-radius:8px" placeholder="Search receiver, routing, ID, or trace…" />
+            <button type="button" class="btn sm primary" id="dlCsvBtn">Download Excel CSV</button>
+          </div>
+          <div class="table-wrap" style="margin-bottom:18px">
+            <table>
+              <thead><tr><th>Batch</th><th>SEC</th><th>Receiver</th><th>Routing</th><th>Account</th><th>Amount</th><th>Trace #</th></tr></thead>
+              <tbody id="tblRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="ach-validator.html">Validator</a>
+        <a href="ach-file-generator.html">CSV → ACH Generator</a>
+        <a href="ach-reconciliation.html">Reconcile</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { analyzeAch, entriesToCsv, formatMoney, maskAccount } from './core/ach.js';
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const pad = (s, n) => String(s).padEnd(n, ' ').slice(0, n);
+    const inp = document.getElementById('csvAchInp');
+    const out = document.getElementById('csvOut');
+    const tbody = document.getElementById('tblRows');
+    const search = document.getElementById('tblSearch');
+    const maskChk = document.getElementById('maskChk');
+    let lastResult = null;
+
+    function sample() {
+      const n9 = '9'.repeat(94);
+      return [
+        '101 021000021 1234567892612071200A094101' + pad('JPMORGAN CHASE', 23) + pad('ACME WIDGETS INC', 23) + pad('', 8),
+        '5220' + pad('ACME WIDGETS INC', 16) + pad('', 20) + pad('1234567890', 10) + 'PPD' + pad('PAYROLL', 10) + '261207261207   1021000020000001',
+        '622021000021' + pad('000123456789', 17) + '0000245075' + pad('EMP001', 15) + pad('JANE DOE', 22) + '  0021000020000001',
+        '622111000614' + pad('9876543210', 17) + '0000198320' + pad('EMP002', 15) + pad('JOHN SMITH', 22) + '  0021000020000002',
+        '82200000020013200063000000000000000000443395' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '021000020000001',
+        '9000001000001000000020013200063000000000000000000443395' + pad('', 39),
+        n9, n9, n9, n9,
+      ].join('\r\n') + '\r\n';
+    }
+
+    function renderTable() {
+      if (!lastResult) return;
+      const q = search.value.trim().toLowerCase();
+      const mask = maskChk.checked;
+      const rows = [];
+      for (const b of lastResult.batches) {
+        for (const e of b.entries) {
+          const lineText = `${e.receiverName} ${e.routing} ${e.traceNumber} ${e.identificationNumber}`.toLowerCase();
+          if (q && !lineText.includes(q)) continue;
+          rows.push(`<tr>
+            <td class="mono">#${esc(b.header?.batchNumber)}</td>
+            <td class="mono">${esc(b.header?.secCode)}</td>
+            <td>${esc(e.receiverName)}</td>
+            <td class="mono">${esc(e.routing)}</td>
+            <td class="mono">${esc(mask ? maskAccount(e.dfiAccountNumber) : e.dfiAccountNumber)}</td>
+            <td class="mono">${esc(formatMoney(e.amountCents))}</td>
+            <td class="mono">${esc(e.traceNumber)}</td>
+          </tr>`);
+        }
+      }
+      tbody.innerHTML = rows.slice(0, 250).join('') || '<tr><td colspan="7">No entries found.</td></tr>';
+    }
+
+    function run() {
+      if (!inp.value.trim()) { out.hidden = true; return; }
+      lastResult = analyzeAch(inp.value);
+      out.hidden = false;
+      renderTable();
+    }
+
+    document.getElementById('viewBtn').addEventListener('click', run);
+    document.getElementById('sampleBtn').addEventListener('click', () => { inp.value = sample(); run(); });
+    search.addEventListener('input', renderTable);
+    maskChk.addEventListener('change', renderTable);
+    document.getElementById('fileInp').addEventListener('change', async (ev) => { const f = ev.target.files?.[0]; if (f) { inp.value = await f.text(); run(); } });
+    document.getElementById('dlCsvBtn').addEventListener('click', () => {
+      if (!lastResult) return;
+      const csv = entriesToCsv(lastResult, { maskAccounts: maskChk.checked });
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ach-entries.csv';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+  </script>
+</body>
+</html>

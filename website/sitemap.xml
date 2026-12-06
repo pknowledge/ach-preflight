@@ -5,6 +5,7 @@
   <url><loc>https://achpreflight.com/ach-batch-control-totals.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/ach-comparator.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/ach-control-totals.html</loc><priority>0.8</priority></url>
+  <url><loc>https://achpreflight.com/ach-date-calculator.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/ach-debit-vs-credit.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/ach-file-errors.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/ach-file-format.html</loc><priority>0.8</priority></url>
@@ -14,7 +15,9 @@
   <url><loc>https://achpreflight.com/ach-payment-file-validation.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/ach-payroll-processing.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/ach-prenote-guide.html</loc><priority>0.8</priority></url>
+  <url><loc>https://achpreflight.com/ach-reconciliation.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/ach-return-codes.html</loc><priority>0.8</priority></url>
+  <url><loc>https://achpreflight.com/ach-return-viewer.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/ach-reversal-rules.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/ach-sec-codes.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/ach-software-comparison.html</loc><priority>0.8</priority></url>
@@ -30,6 +33,7 @@
   <url><loc>https://achpreflight.com/legal.html</loc><priority>0.5</priority></url>
   <url><loc>https://achpreflight.com/nacha-decoder.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/nacha-record-types.html</loc><priority>0.8</priority></url>
+  <url><loc>https://achpreflight.com/nacha-to-csv.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/pricing.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/sample-nacha-files.html</loc><priority>0.8</priority></url>
   <url><loc>https://achpreflight.com/security.html</loc><priority>0.8</priority></url>

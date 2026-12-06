@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ACH Effective Entry Date &amp; Banking Business Days Calculator — ACH Preflight</title>
+  <meta name="description" content="Calculate US ACH Effective Entry Dates (YYMMDD), skipping weekends and Federal Reserve bank holidays, for standard, next-day, and prenote batches." />
+  <link rel="canonical" href="https://achpreflight.com/ach-date-calculator.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Product</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="ach-return-viewer.html">Return Viewer</a>
+        <a href="nacha-to-csv.html">ACH → CSV</a>
+        <a href="ach-date-calculator.html" class="active">Date Calc</a>
+        <a href="ach-reconciliation.html">Reconcile</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● 100% Browser-Only · US Banking Calendar</div>
+        <h1>ACH Effective Entry Date Calculator</h1>
+        <p>Plan your NACHA Batch Header Effective Entry Date (<code>YYMMDD</code>) by adding 1–5 banking business days while skipping weekends and US Federal Reserve holidays.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:12px">
+      <div class="wrap" style="max-width:760px">
+        <div class="card" style="margin-bottom:18px">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:16px">
+            <label style="font-size:14px"><strong>Submission Date</strong><input type="date" id="subDate" style="width:100%;padding:10px;border:1px solid var(--border-strong);border-radius:8px;margin-top:6px" /></label>
+            <label style="font-size:14px"><strong>Banking Days Ahead</strong>
+              <select id="leadDays" style="width:100%;padding:10px;border:1px solid var(--border-strong);border-radius:8px;margin-top:6px">
+                <option value="1">1 banking day (Next-day / Standard)</option>
+                <option value="2" selected>2 banking days (Standard Payroll)</option>
+                <option value="3">3 banking days (Prenote / Safe Buffer)</option>
+                <option value="5">5 banking days (Reversal Window)</option>
+              </select>
+            </label>
+          </div>
+          <div id="dateResult"></div>
+        </div>
+
+        <div class="card">
+          <h3>Important Bank Cutoff Note</h3>
+          <p>Most banks have a daily ACH cutoff (commonly 2:00 PM – 6:00 PM ET). Submitting after your bank’s cutoff shifts settlement to the next banking business day. Always confirm cutoff times with your originating bank.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="ach-prenote-guide.html">Prenote Guide</a>
+        <a href="ach-reversal-rules.html">Reversal Rules</a>
+        <a href="ach-validator.html">Free Validator</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const subInp = document.getElementById('subDate');
+    const leadSel = document.getElementById('leadDays');
+    const out = document.getElementById('dateResult');
+    subInp.value = new Date().toISOString().slice(0, 10);
+
+    function nthWeekday(year, month0, weekday, n) {
+      const d = new Date(Date.UTC(year, month0, 1));
+      const diff = (weekday - d.getUTCDay() + 7) % 7;
+      return new Date(Date.UTC(year, month0, 1 + diff + (n - 1) * 7));
+    }
+    function lastWeekday(year, month0, weekday) {
+      const d = new Date(Date.UTC(year, month0 + 1, 0));
+      const diff = (d.getUTCDay() - weekday + 7) % 7;
+      return new Date(Date.UTC(year, month0 + 1, 0 - diff));
+    }
+    function observed(d) {
+      if (d.getUTCDay() === 6) return new Date(d.getTime() - 86400000);
+      if (d.getUTCDay() === 0) return new Date(d.getTime() + 86400000);
+      return d;
+    }
+    function fedHolidays(year) {
+      const list = [
+        observed(new Date(Date.UTC(year, 0, 1))),   // New Year's Day
+        nthWeekday(year, 0, 1, 3),                 // MLK Day
+        nthWeekday(year, 1, 1, 3),                 // Presidents' Day
+        lastWeekday(year, 4, 1),                   // Memorial Day
+        observed(new Date(Date.UTC(year, 5, 19))), // Juneteenth
+        observed(new Date(Date.UTC(year, 6, 4))),  // Independence Day
+        nthWeekday(year, 8, 1, 1),                 // Labor Day
+        nthWeekday(year, 9, 1, 2),                 // Columbus Day
+        observed(new Date(Date.UTC(year, 10, 11))),// Veterans Day
+        nthWeekday(year, 10, 4, 4),                // Thanksgiving
+        observed(new Date(Date.UTC(year, 11, 25))),// Christmas
+      ];
+      return new Set(list.map((d) => d.toISOString().slice(0, 10)));
+    }
+
+    function calc() {
+      if (!subInp.value) return;
+      let cur = new Date(subInp.value + 'T00:00:00Z');
+      let remaining = Number(leadSel.value);
+      const skipped = [];
+      let hols = fedHolidays(cur.getUTCFullYear());
+      while (remaining > 0) {
+        cur = new Date(cur.getTime() + 86400000);
+        const y = cur.getUTCFullYear();
+        hols = fedHolidays(y);
+        const iso = cur.toISOString().slice(0, 10);
+        const day = cur.getUTCDay();
+        if (day === 0 || day === 6) skipped.push(`${iso} (Weekend)`);
+        else if (hols.has(iso)) skipped.push(`${iso} (Fed Holiday)`);
+        else remaining--;
+      }
+      const iso = cur.toISOString().slice(0, 10);
+      const yymmdd = iso.slice(2, 4) + iso.slice(5, 7) + iso.slice(8, 10);
+      out.innerHTML = `<div style="padding:14px;border-radius:10px;background:var(--ok-soft);color:var(--ok)">
+        <div style="font-size:18px;font-weight:700">Effective Entry Date: ${iso} &nbsp;|&nbsp; NACHA YYMMDD: <span class="mono">${yymmdd}</span></div>
+        ${skipped.length ? `<div style="font-size:13px;margin-top:6px;color:var(--muted)">Skipped: ${skipped.join(', ')}</div>` : ''}
+      </div>`;
+    }
+    subInp.addEventListener('input', calc);
+    leadSel.addEventListener('change', calc);
+    calc();
+  </script>
+</body>
+</html>
