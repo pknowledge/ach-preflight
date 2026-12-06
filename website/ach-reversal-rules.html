@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ACH Reversal Rules & Batch Requirements — ACH Preflight</title>
+  <meta name="description" content="Learn when and how ACH reversal batches (REVERSAL) can be created, timing windows, and NACHA formatting rules." />
+  <link rel="canonical" href="https://achpreflight.com/ach-reversal-rules.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="ach-validator.html">Free Tools</a>
+        <a href="ach-file-format.html">Learn</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:28px">
+      <div class="wrap">
+        <div class="pill">● ACH Learning Center · Reversals</div>
+        <h1>ACH Reversal Rules &amp; Formatting</h1>
+        <p>Permissible ACH reversals correct duplicate files, incorrect dollar amounts, or wrong recipients — and require specific NACHA batch formatting.</p>
+        <div class="cta-row">
+          <a class="btn accent" href="downloads.html">Create Reversal Batches in Desktop App</a>
+          <a class="btn" href="ach-validator.html">Open Free Validator</a>
+        </div>
+      </div>
+    </section>
+
+    <section style="padding-top:20px">
+      <div class="wrap" style="max-width:960px">
+        
+      <div class="grid-2" style="margin-bottom:24px">
+        <div class="card"><h3>NACHA Reversal Formatting</h3><p>The Batch Header Company Entry Description (positions <code>54–63</code>) must be set to <code>REVERSAL</code>, and credit/debit transaction codes are flipped (e.g. <code>22</code> credit → <code>27</code> debit).</p></div>
+        <div class="card"><h3>Eligibility &amp; Timing</h3><p>Reversals are generally limited to duplicate entries, wrong recipient, wrong amount, or improper effective date, and must be transmitted within 5 banking days of the settlement date of the erroneous entry.</p></div>
+      </div>
+        <div class="callout">
+          <div>
+            <h3>Validate &amp; Manage ACH Files 100% Offline</h3>
+            <p>Download <strong>ACH Preflight Desktop</strong> free during Early Bird Beta for Windows, macOS, and Linux.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Free Beta →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight · Structural validation does not guarantee bank acceptance.</div>
+      <div class="foot-links">
+        <a href="ach-file-format.html">NACHA Format</a>
+        <a href="ach-sec-codes.html">SEC Codes</a>
+        <a href="ach-return-codes.html">Return Codes</a>
+        <a href="sample-nacha-files.html">Sample Files</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

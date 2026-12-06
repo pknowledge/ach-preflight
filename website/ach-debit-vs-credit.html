@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ACH Debit vs Credit Explained (22, 27, 32, 37) — ACH Preflight</title>
+  <meta name="description" content="Understand the difference between ACH Credits (pushing payroll/vendor payments) and ACH Debits (pulling customer payments) and Service Class Codes 200, 220, 225." />
+  <link rel="canonical" href="https://achpreflight.com/ach-debit-vs-credit.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="ach-validator.html">Free Tools</a>
+        <a href="ach-file-format.html">Learn</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:28px">
+      <div class="wrap">
+        <div class="pill">● ACH Learning Center · Transaction Codes</div>
+        <h1>ACH Debit vs. Credit Explained</h1>
+        <p>Knowing whether you are pushing funds (Credit) or pulling funds (Debit) determines both the Transaction Code and Batch Service Class Code.</p>
+        <div class="cta-row">
+          <a class="btn accent" href="ach-sec-codes.html">Explore SEC Codes Guide</a>
+          <a class="btn" href="ach-validator.html">Open Free Validator</a>
+        </div>
+      </div>
+    </section>
+
+    <section style="padding-top:20px">
+      <div class="wrap" style="max-width:960px">
+        
+      <div class="table-wrap" style="margin-bottom:24px">
+        <table>
+          <thead><tr><th>Direction</th><th>Service Class</th><th>Checking Code</th><th>Savings Code</th><th>Typical Use</th></tr></thead>
+          <tbody>
+            <tr><td><strong>ACH Credit (Push)</strong></td><td class="mono">220</td><td class="mono">22</td><td class="mono">32</td><td>Direct deposit payroll, vendor bill payments</td></tr>
+            <tr><td><strong>ACH Debit (Pull)</strong></td><td class="mono">225</td><td class="mono">27</td><td class="mono">37</td><td>Customer invoices, recurring dues, collections</td></tr>
+            <tr><td><strong>Mixed Batch</strong></td><td class="mono">200</td><td class="mono">22 / 27</td><td class="mono">32 / 37</td><td>Balanced batches with offsetting debit/credit</td></tr>
+          </tbody>
+        </table>
+      </div>
+        <div class="callout">
+          <div>
+            <h3>Validate &amp; Manage ACH Files 100% Offline</h3>
+            <p>Download <strong>ACH Preflight Desktop</strong> free during Early Bird Beta for Windows, macOS, and Linux.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Free Beta →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight · Structural validation does not guarantee bank acceptance.</div>
+      <div class="foot-links">
+        <a href="ach-file-format.html">NACHA Format</a>
+        <a href="ach-sec-codes.html">SEC Codes</a>
+        <a href="ach-return-codes.html">Return Codes</a>
+        <a href="sample-nacha-files.html">Sample Files</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NACHA Record Types (1, 5, 6, 7, 8, 9) Explained — ACH Preflight</title>
+  <meta name="description" content="Learn the structure and hierarchy of NACHA record types 1, 5, 6, 7, 8, and 9 in US ACH payment files." />
+  <link rel="canonical" href="https://achpreflight.com/nacha-record-types.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="ach-validator.html">Free Tools</a>
+        <a href="ach-file-format.html">Learn</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:28px">
+      <div class="wrap">
+        <div class="pill">● ACH Learning Center · File Hierarchy</div>
+        <h1>NACHA Record Types Explained</h1>
+        <p>Every 94-character line in an ACH file starts with a 1-digit Record Type Code (1, 5, 6, 7, 8, or 9) that defines its role in the file.</p>
+        <div class="cta-row">
+          <a class="btn accent" href="nacha-decoder.html">Open NACHA Record Decoder</a>
+          <a class="btn" href="ach-validator.html">Open Free Validator</a>
+        </div>
+      </div>
+    </section>
+
+    <section style="padding-top:20px">
+      <div class="wrap" style="max-width:960px">
+        
+      <div class="table-wrap" style="margin-bottom:24px">
+        <table>
+          <thead><tr><th>Type</th><th>Name</th><th>Pairing Rule</th><th>Key Fields</th></tr></thead>
+          <tbody>
+            <tr><td class="mono"><strong>1</strong></td><td>File Header</td><td>Exactly 1 at top of file (paired with Type 9)</td><td>Immediate Destination, Immediate Origin, Creation Date/Time, 094 Record Size</td></tr>
+            <tr><td class="mono"><strong>5</strong></td><td>Batch Header</td><td>1 per batch (paired with Type 8)</td><td>Service Class (200/220/225), Company Name/ID, SEC Code, Effective Date</td></tr>
+            <tr><td class="mono"><strong>6</strong></td><td>Entry Detail</td><td>1+ per batch</td><td>Transaction Code (22/27/32/37), 9-digit Routing, Account #, Cents, Name, Trace #</td></tr>
+            <tr><td class="mono"><strong>7</strong></td><td>Addenda</td><td>Optional, follows Type 6 (indicator=1)</td><td>Type 05 (Remittance), Type 98 (NOC), Type 99 (Return)</td></tr>
+            <tr><td class="mono"><strong>8</strong></td><td>Batch Control</td><td>1 per batch (closes Type 5)</td><td>Entry/Addenda Count, Entry Hash Mod 10^10, Total Debits, Total Credits</td></tr>
+            <tr><td class="mono"><strong>9</strong></td><td>File Control</td><td>1 at end, followed by 999...9 padding</td><td>Batch Count, Block Count (10 lines/block), File Totals</td></tr>
+          </tbody>
+        </table>
+      </div>
+        <div class="callout">
+          <div>
+            <h3>Validate &amp; Manage ACH Files 100% Offline</h3>
+            <p>Download <strong>ACH Preflight Desktop</strong> free during Early Bird Beta for Windows, macOS, and Linux.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Free Beta →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight · Structural validation does not guarantee bank acceptance.</div>
+      <div class="foot-links">
+        <a href="ach-file-format.html">NACHA Format</a>
+        <a href="ach-sec-codes.html">SEC Codes</a>
+        <a href="ach-return-codes.html">Return Codes</a>
+        <a href="sample-nacha-files.html">Sample Files</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

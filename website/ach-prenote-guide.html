@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ACH Prenotes Explained ($0.00 Verification Batches) — ACH Preflight</title>
+  <meta name="description" content="How $0.00 ACH prenotification entries work (codes 23, 28, 33, 38) to verify bank routing and account numbers before payday." />
+  <link rel="canonical" href="https://achpreflight.com/ach-prenote-guide.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="ach-validator.html">Free Tools</a>
+        <a href="ach-file-format.html">Learn</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:28px">
+      <div class="wrap">
+        <div class="pill">● ACH Learning Center · Account Verification</div>
+        <h1>ACH Prenotes Explained</h1>
+        <p>A prenote (prenotification) is a $0.00 test entry sent before a live payment to confirm the recipient’s routing and account number are valid.</p>
+        <div class="cta-row">
+          <a class="btn accent" href="downloads.html">Generate Prenotes in Desktop App</a>
+          <a class="btn" href="ach-validator.html">Open Free Validator</a>
+        </div>
+      </div>
+    </section>
+
+    <section style="padding-top:20px">
+      <div class="wrap" style="max-width:960px">
+        
+      <div class="grid-2" style="margin-bottom:24px">
+        <div class="card"><h3>Prenote Transaction Codes</h3><p>Use <code>23</code> (Checking Credit Prenote), <code>28</code> (Checking Debit Prenote), <code>33</code> (Savings Credit Prenote), or <code>38</code> (Savings Debit Prenote) — always with amount <code>0000000000</code> ($0.00).</p></div>
+        <div class="card"><h3>Timing &amp; NOC Handling</h3><p>Send prenotes at least 3 banking days before your live payroll or vendor batch. If the receiving bank returns a <code>C01–C07</code> NOC or <code>R02/R03</code> return, fix the payee record before sending money.</p></div>
+      </div>
+        <div class="callout">
+          <div>
+            <h3>Validate &amp; Manage ACH Files 100% Offline</h3>
+            <p>Download <strong>ACH Preflight Desktop</strong> free during Early Bird Beta for Windows, macOS, and Linux.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Free Beta →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight · Structural validation does not guarantee bank acceptance.</div>
+      <div class="foot-links">
+        <a href="ach-file-format.html">NACHA Format</a>
+        <a href="ach-sec-codes.html">SEC Codes</a>
+        <a href="ach-return-codes.html">Return Codes</a>
+        <a href="sample-nacha-files.html">Sample Files</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

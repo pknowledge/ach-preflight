@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free Online ACH File Generator (Browser-Only CSV → NACHA) — ACH Preflight</title>
+  <meta name="description" content="Generate a small test NACHA .ach file from CSV directly in your browser with zero server uploads. Validates ABA routing check digits and calculates control totals." />
+  <link rel="canonical" href="https://achpreflight.com/ach-file-generator.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="ach-file-generator.html" class="active">Generator</a>
+        <a href="nacha-decoder.html">Decoder</a>
+        <a href="ach-control-totals.html">Totals</a>
+        <a href="downloads.html">Downloads</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● 100% Browser-Only · Synthetic / Small-Batch Test Generator</div>
+        <h1>Free Online ACH File Generator</h1>
+        <p>Convert CSV rows into a 94-character NACHA <code>.ach</code> file locally in your browser (up to 10 test rows). For unlimited batches and encrypted Payee Vault, use <strong>ACH Preflight Desktop</strong>.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:12px">
+      <div class="wrap" style="max-width:940px">
+        <div class="card" style="margin-bottom:18px">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px">
+            <label style="font-size:13px"><strong>Company Name</strong><input id="gCo" value="ACME WIDGETS INC" style="width:100%;padding:8px;border:1px solid var(--border-strong);border-radius:7px;margin-top:4px" /></label>
+            <label style="font-size:13px"><strong>Company ID (10 chars)</strong><input id="gId" value="1234567890" style="width:100%;padding:8px;border:1px solid var(--border-strong);border-radius:7px;margin-top:4px" /></label>
+            <label style="font-size:13px"><strong>Bank Routing (9 digits)</strong><input id="gDest" value="021000021" style="width:100%;padding:8px;border:1px solid var(--border-strong);border-radius:7px;margin-top:4px" /></label>
+            <label style="font-size:13px"><strong>SEC Code</strong><select id="gSec" style="width:100%;padding:8px;border:1px solid var(--border-strong);border-radius:7px;margin-top:4px"><option value="PPD">PPD (Payroll)</option><option value="CCD">CCD (Vendor)</option></select></label>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+            <strong>CSV Rows (Name, Routing, Account, Amount, Type, ID)</strong>
+            <button type="button" class="btn sm primary" id="genBtn">Generate .ach</button>
+          </div>
+          <textarea id="gCsv" rows="5" class="mono" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px">Name,Routing,Account,Amount,Type,ID
+JANE DOE,021000021,000123456789,1500.00,credit,EMP001
+JOHN SMITH,111000614,9876543210,1250.50,credit,EMP002</textarea>
+        </div>
+
+        <div id="gOut" hidden class="card" style="margin-bottom:18px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+            <strong id="gStatus"></strong>
+            <button type="button" class="btn sm primary" id="dlAchBtn">Download .ach</button>
+          </div>
+          <pre id="gPreview" class="mono" style="background:#0b1221;color:#e2e8f0;padding:12px;border-radius:8px;overflow-x:auto;margin:0;font-size:12px"></pre>
+        </div>
+
+        <div class="callout">
+          <div>
+            <h3>Need Unlimited Entries, Balanced Offsets &amp; Encrypted Payee Storage?</h3>
+            <p>Download <strong>ACH Preflight Desktop</strong> for 50,000+ entry batches, AES-256-GCM Payee Vault, and multi-project <code>.achproj</code> files.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Desktop App →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="csv-to-ach-guide.html">CSV Preparation Guide</a>
+        <a href="ach-validator.html">Free Validator</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { parseCsv, csvToAch } from './core/ach-tools.js';
+
+    let lastText = '';
+    document.getElementById('genBtn').addEventListener('click', () => {
+      const { rows } = parseCsv(document.getElementById('gCsv').value);
+      const limited = [rows[0], ...rows.slice(1, 11)];
+      const co = document.getElementById('gCo').value.trim() || 'ACME WIDGETS INC';
+      const id = document.getElementById('gId').value.trim() || '1234567890';
+      const dest = document.getElementById('gDest').value.replace(/\D/g, '') || '021000021';
+      const sec = document.getElementById('gSec').value;
+      const res = csvToAch(limited, { nameCol: 0, routingCol: 1, accountCol: 2, amountCol: 3, typeCol: 4, idCol: 5, addendaCol: -1 }, {
+        destRouting: dest, destName: 'BANK', originId: id, originName: co,
+        companyName: co, companyId: id, secCode: sec, entryDesc: sec === 'CCD' ? 'PURCHASE' : 'PAYROLL',
+        effectiveDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+      });
+      const out = document.getElementById('gOut');
+      const st = document.getElementById('gStatus');
+      const pre = document.getElementById('gPreview');
+      out.hidden = false;
+      if (res.errors?.length) {
+        st.textContent = res.errors.join(' · ');
+        pre.textContent = '';
+        lastText = '';
+        return;
+      }
+      lastText = res.text;
+      st.textContent = `✓ Generated ${res.summary.entryCount} entry/entries (${limited.length - 1} max in browser demo)`;
+      pre.textContent = res.text;
+    });
+
+    document.getElementById('dlAchBtn').addEventListener('click', () => {
+      if (!lastText) return;
+      const blob = new Blob([lastText], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'sample-batch.ach';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+  </script>
+</body>
+</html>
