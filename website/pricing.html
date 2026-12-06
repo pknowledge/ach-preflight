@@ -46,7 +46,7 @@
             <li>CSV → ACH &amp; HTML/PDF Audit Reports</li>
             <li>100% offline activation key</li>
           </ul>
-          <a class="btn" href="#checkout-basic" data-paddle-product="basic">Buy Basic — $99</a>
+          <a class="btn" href="downloads.html" id="buyBasicBtn" data-tier="basic">Buy Basic — $99</a>
         </div>
 
         <div class="card price-card featured">
@@ -62,7 +62,16 @@
             <li>ISO 20022 <code>pain.001.001.03</code> XML import &amp; export</li>
             <li><code>$0.00</code> Prenotes, File Merge &amp; Reversal batches</li>
           </ul>
-          <a class="btn primary" href="#checkout-pro" data-paddle-product="pro">Buy Pro — $249</a>
+          <a class="btn primary" href="downloads.html" id="buyProBtn" data-tier="pro">Buy Pro — $249</a>
+        </div>
+      </div>
+      <div class="wrap" id="betaCheckoutNote" hidden style="margin-top:18px">
+        <div class="callout">
+          <div>
+            <h3 id="betaNoteTitle">Free During Beta</h3>
+            <p>Online card/PayPal checkout is opening soon. Download the desktop app now to use all features in <strong>Evaluation Mode</strong> for free, or email <a href="mailto:support@achpreflight.com">support@achpreflight.com</a> for an early-access license key.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Free Now →</a>
         </div>
       </div>
     </section>
@@ -93,5 +102,30 @@
       </div>
     </div>
   </footer>
+
+  <script>
+    // Paste your Gumroad or Paddle checkout URLs here when ready to accept payments:
+    const CHECKOUT_URLS = {
+      basic: '',
+      pro: '',
+    };
+    for (const btn of document.querySelectorAll('[data-tier]')) {
+      btn.addEventListener('click', (ev) => {
+        const tier = btn.dataset.tier;
+        const url = CHECKOUT_URLS[tier];
+        if (url) {
+          ev.preventDefault();
+          window.open(url, '_blank', 'noopener');
+          return;
+        }
+        ev.preventDefault();
+        const box = document.getElementById('betaCheckoutNote');
+        document.getElementById('betaNoteTitle').textContent =
+          `ACH Preflight ${tier === 'pro' ? 'Pro ($249)' : 'Basic ($99)'} — Free During Beta`;
+        box.hidden = false;
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+  </script>
 </body>
 </html>
