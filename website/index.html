@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="google-site-verification" content="WslJU-otN0t7uVwUWfgferwsEAirfWxixYURTvCJBoI" />
-  <title>ACH Preflight — Offline ACH File Creation, Inspection &amp; Validation</title>
+  <title>ACH Preflight by CodeBind — Offline ACH File Creation, Inspection &amp; Validation</title>
   <meta name="description" content="Create, inspect, validate, and repair NACHA-formatted ACH files 100% locally on your computer. Encrypted Payee Vault, multi-project batches, and zero cloud uploads." />
   <link rel="canonical" href="https://achpreflight.com/" />
   <script type="application/ld+json">
@@ -28,16 +28,19 @@
 <body>
   <header class="nav">
     <div class="wrap nav-inner">
-      <a class="brand" href="index.html"><span class="brand-badge">✓</span> ACH Preflight</a>
+      <a class="brand" href="index.html">
+        <span class="brand-badge">✓</span>
+        <span>ACH Preflight <span class="brand-sub">by CodeBind</span></span>
+      </a>
       <nav class="nav-links">
-        <a href="index.html" class="active">Home</a>
+        <a href="index.html" class="active">Product</a>
         <a href="ach-validator.html">Free Tools</a>
         <a href="pricing.html">Pricing</a>
         <a href="downloads.html">Downloads</a>
         <a href="security.html">Security</a>
         <a href="docs.html">Docs</a>
         <a href="faq.html">FAQ</a>
-        <a class="btn sm primary" href="pricing.html">Buy License</a>
+        <a class="btn sm primary" href="downloads.html">Download Free Beta</a>
       </nav>
     </div>
   </header>
@@ -45,83 +48,271 @@
   <main>
     <section class="hero">
       <div class="wrap">
-        <div class="pill">● 100% Offline Desktop Software · by CodeBind</div>
-        <h1>Create and validate ACH files with confidence.</h1>
-        <p>Professional ACH file creation, inspection, validation, and repair. Your routing numbers, bank accounts, and payroll batches stay on your computer.</p>
+        <div class="pill">● 100% Offline Desktop Software · Zero Cloud Uploads</div>
+        <h1>Create, inspect, and validate ACH files without touching the cloud.</h1>
+        <p>Built for accounting firms, payroll providers, and finance teams. Prepare NACHA batches, verify ABA routing digits, and encrypt payee records locally on your workstation.</p>
         <div class="cta-row">
-          <a class="btn primary" href="downloads.html">Download Free Beta</a>
-          <a class="btn" href="pricing.html">View Early Bird Pricing</a>
+          <a class="btn accent" href="downloads.html">Download Free Beta</a>
+          <a class="btn" href="ach-validator.html">Try Browser Validator</a>
         </div>
-        <div class="os-note">Available for <strong>Windows</strong> (tested) · <strong>macOS &amp; Linux</strong> beta installers also available</div>
+        <div class="os-note">Windows (tested) · macOS Universal &amp; Linux beta installers available · No account required</div>
+
+        <!-- Interactive High-Fidelity Product Preview -->
+        <div class="app-frame" aria-label="ACH Preflight Desktop Preview">
+          <div class="app-chrome">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="app-dots"><i></i><i></i><i></i></div>
+              <span class="mono">ACH Preflight · payroll-batch-dec.ach</span>
+            </div>
+            <div class="app-tabs" role="tablist">
+              <button type="button" class="app-tab active" data-pane="inspector">File Inspector</button>
+              <button type="button" class="app-tab" data-pane="raw">Raw 94-Col Editor</button>
+              <button type="button" class="app-tab" data-pane="vault">Encrypted Vault</button>
+            </div>
+          </div>
+
+          <div class="app-body" id="pane-inspector">
+            <div class="app-kpis">
+              <div class="app-kpi"><small>Validation Status</small><strong class="pass">✓ PASSED · 0 Errors</strong></div>
+              <div class="app-kpi"><small>Total Credits</small><strong>$8,808.95</strong></div>
+              <div class="app-kpi"><small>Entries / Batches</small><strong>7 · 1 PPD</strong></div>
+              <div class="app-kpi"><small>Destination ABA</small><strong>021000021 ✓</strong></div>
+            </div>
+            <div class="app-code">01  101 <span class="hl-blue">021000021</span> 12345678902612071200A094101JPMORGAN CHASE         ACME WIDGETS INC
+02  5220ACME WIDGETS INC                    1234567890PPDPAYROLL   261207261207   1021000020000001
+03  622<span class="hl-ok">021000021</span>••••••••6789     0000245075EMP0001        JANE DOE              0021000020000001
+04  622<span class="hl-ok">111000614</span>••••••3210       0000198320EMP0002        JOHN SMITH            0021000020000002
+05  632<span class="hl-ok">321070780</span>••••0011         0000312500EMP0003        MARIA GARCIA          0021000020000003</div>
+          </div>
+
+          <div class="app-body" id="pane-raw" hidden>
+            <div class="app-kpis">
+              <div class="app-kpi"><small>Selected Record</small><strong>Line 3 · Entry Detail</strong></div>
+              <div class="app-kpi"><small>Pos 4–12 · Routing</small><strong class="pass">021000021 (Mod-10 ✓)</strong></div>
+              <div class="app-kpi"><small>Pos 13–29 · Account</small><strong>••••••••6789 (Masked)</strong></div>
+              <div class="app-kpi"><small>Pos 30–39 · Amount</small><strong>$2,450.75</strong></div>
+            </div>
+            <div class="app-code">Inline Raw Editor: Edit any 94-character field directly in the right-side inspector.
+→ 1-click ABA check-digit repair · Automatic Batch &amp; File Control recalculation · Ctrl+Z Undo</div>
+          </div>
+
+          <div class="app-body" id="pane-vault" hidden>
+            <div class="app-kpis">
+              <div class="app-kpi"><small>Cipher Suite</small><strong class="pass">AES-256-GCM</strong></div>
+              <div class="app-kpi"><small>Key Derivation</small><strong>PBKDF2 · 600,000 iter</strong></div>
+              <div class="app-kpi"><small>Domain Binding</small><strong>Purpose-Bound AAD</strong></div>
+              <div class="app-kpi"><small>Cloud Sync</small><strong>Disabled (Local Only)</strong></div>
+            </div>
+            <div class="app-code">Payee Vault &amp; Multi-Project (.achproj) Store:
+→ Employees, Vendors, Bank Profiles, and $0.00 Prenotes encrypted locally with your 12+ char passphrase.</div>
+          </div>
+
+          <div class="app-status">
+            <span><span class="dot-green">●</span> 100% Offline · Zero Network Access · CSP connect-src 'self'</span>
+            <span class="mono">28/28 Automated NACHA &amp; Crypto Tests Passing</span>
+          </div>
+        </div>
       </div>
     </section>
 
+    <!-- Measurable Technical Proof Strip -->
+    <div class="trust-strip">
+      <div class="wrap trust-grid">
+        <div class="trust-item">
+          <strong>0 bytes</strong>
+          <span>Uploaded to any cloud server</span>
+        </div>
+        <div class="trust-item">
+          <strong>AES-256-GCM</strong>
+          <span>600k PBKDF2 local encryption</span>
+        </div>
+        <div class="trust-item">
+          <strong>50,000+ entries</strong>
+          <span>Validated locally in under 0.5s</span>
+        </div>
+        <div class="trust-item">
+          <strong>Win · Mac · Linux</strong>
+          <span>Native Tauri desktop installers</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Core Capabilities -->
     <section>
       <div class="wrap">
         <div class="section-head">
-          <h2>Built for accountants, payroll teams, and finance ops</h2>
-          <p>Everything you need to prepare, inspect, fix, and export NACHA files without uploading sensitive data to a cloud server.</p>
+          <span class="section-kicker">Desktop Capabilities</span>
+          <h2>Complete offline ACH operations in one desktop suite</h2>
+          <p>Replace fragile spreadsheets and risky web uploaders with deterministic NACHA validation, local encryption, and one-click repair.</p>
         </div>
         <div class="grid-3">
           <article class="card">
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+            </div>
             <h3>Guided 3-Step ACH Creator</h3>
-            <p>Build Payroll (PPD), Vendor (CCD), and Collection batches with bank presets, optional balanced offsets, and CSV import.</p>
+            <p>Generate Payroll (<code>PPD</code>), Vendor (<code>CCD</code>), and Collection batches with bank presets, balanced offset entries, and CSV import.</p>
           </article>
           <article class="card">
-            <h3>Deep File Inspector &amp; Raw Editor</h3>
-            <p>Inspect all 94-character NACHA records with a field ruler, error highlighting, 1-click ABA check-digit fixes, and inline editing.</p>
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </div>
+            <h3>94-Column Inspector &amp; Raw Editor</h3>
+            <p>Inspect every record with a column ruler, jump straight to errors, edit any field inline, and fix routing check digits in one click.</p>
           </article>
           <article class="card">
+            <div class="card-icon ok">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
             <h3>Auto-Fix &amp; Duplicate Detection</h3>
-            <p>Repair record lengths, lowercase text, European accents (Ö→O, Ü→U, ß→ss), batch/file control totals, and 10-line block padding.</p>
+            <p>Automatically repair record lengths, European accents (Ö→O, Ü→U, ß→ss), control totals, entry hashes, and 10-line block padding.</p>
           </article>
           <article class="card">
-            <h3>Encrypted Payee Vault</h3>
-            <p>Store employees, vendors, and origination bank profiles locally using AES-256-GCM (PBKDF2-SHA256, 600,000 iterations).</p>
+            <div class="card-icon ok">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h3>Encrypted Payee &amp; Bank Vault</h3>
+            <p>Save employees, vendors, and origination profiles encrypted locally with AES-256-GCM, <code>$0.00</code> prenote generation, and <code>.achvault</code> backups.</p>
           </article>
           <article class="card">
-            <h3>Multi-Project Workflow</h3>
-            <p>Work across multiple client batches in parallel, save encrypted <code>.achproj</code> project files, and resume anytime.</p>
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <h3>Multi-Project <code>.achproj</code> Files</h3>
+            <p>Manage multiple client payroll runs side-by-side, save encrypted project files to disk, and resume incomplete batches anytime.</p>
           </article>
           <article class="card">
-            <h3>Audit Reports &amp; ISO 20022</h3>
-            <p>Export signable HTML/PDF audit reports, masked CSVs, and convert between NACHA <code>.ach</code> and ISO 20022 <code>pain.001.001.03</code> XML.</p>
+            <div class="card-icon">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            </div>
+            <h3>ISO 20022 &amp; Audit Reports</h3>
+            <p>Convert between NACHA <code>.ach</code> and US ACH <code>pain.001.001.03</code> XML, export signable HTML/PDF audit reports, and decode NOC (98) vs Return (99).</p>
           </article>
         </div>
       </div>
     </section>
 
+    <!-- Free Browser-Only ACH Resource Center -->
+    <section style="background:var(--panel);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="section-kicker">Free Browser-Only Utilities</span>
+          <h2>ACH Resource Center — runs 100% locally in your browser</h2>
+          <p>Use our free client-side tools anytime with zero server uploads. Every calculation happens directly in browser memory.</p>
+        </div>
+        <div class="grid-3">
+          <a class="card tool-card" href="ach-validator.html">
+            <div>
+              <h3>Online ACH / NACHA Validator</h3>
+              <p>Test valid or broken <code>.ach</code> files, filter errors vs warnings, and export validation issues to CSV.</p>
+            </div>
+            <span class="tool-link">Open Validator →</span>
+          </a>
+          <a class="card tool-card" href="nacha-decoder.html">
+            <div>
+              <h3>NACHA Record Decoder</h3>
+              <p>Paste any 94-character NACHA line (Types 1, 5, 6, 7, 8, 9) to inspect every byte position and field meaning.</p>
+            </div>
+            <span class="tool-link">Open Decoder →</span>
+          </a>
+          <a class="card tool-card" href="ach-control-totals.html">
+            <div>
+              <h3>Control Totals &amp; Hash Calculator</h3>
+              <p>Compute exact batch/file entry counts, Mod-10<sup>10</sup> entry hashes, debits, credits, and block counts.</p>
+            </div>
+            <span class="tool-link">Open Calculator →</span>
+          </a>
+          <a class="card tool-card" href="ach-comparator.html">
+            <div>
+              <h3>ACH File Comparator</h3>
+              <p>Compare a previous payroll batch against a new <code>.ach</code> file to catch added, removed, or modified entries.</p>
+            </div>
+            <span class="tool-link">Compare Two Files →</span>
+          </a>
+          <a class="card tool-card" href="aba-routing-checker.html">
+            <div>
+              <h3>ABA Routing Number Validator</h3>
+              <p>Validate 9-digit US ABA routing numbers or compute the 9th check digit from an 8-digit prefix.</p>
+            </div>
+            <span class="tool-link">Check Routing # →</span>
+          </a>
+          <a class="card tool-card" href="ach-return-codes.html">
+            <div>
+              <h3>Return (R01–R85) &amp; NOC Codes</h3>
+              <p>Searchable reference table for ACH Return Reason Codes (Addenda 99) and NOC Codes (Addenda 98).</p>
+            </div>
+            <span class="tool-link">Search Reason Codes →</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Conversion Callout -->
     <section>
       <div class="wrap">
         <div class="callout">
           <div>
             <h3>Zero Cloud. Zero Subscription Lock-In.</h3>
-            <p>ACH Preflight runs locally on your desktop with no network permissions. Pay once for a perpetual offline license key.</p>
+            <p>Download ACH Preflight free during Early Bird Beta. When paid editions launch, pay once ($99 Basic / $249 Pro) for a perpetual offline Ed25519 license key.</p>
           </div>
-          <a class="btn primary" href="security.html">Read Security Architecture →</a>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <a class="btn primary" href="downloads.html">Download Free Beta</a>
+            <a class="btn" style="background:transparent;color:#fff;border-color:#475569" href="security.html">Security Architecture</a>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
   <footer>
-    <div class="wrap foot-inner">
-      <div>© 2026 ACH Preflight by CodeBind · Offline ACH File Software</div>
-      <div class="foot-links">
-        <a href="ach-validator.html">Validator</a>
-        <a href="nacha-decoder.html">Decoder</a>
-        <a href="ach-control-totals.html">Control Totals</a>
-        <a href="ach-comparator.html">File Comparator</a>
-        <a href="aba-routing-checker.html">Routing Checker</a>
-        <a href="ach-return-codes.html">Return Codes</a>
-        <a href="pricing.html">Pricing</a>
-        <a href="downloads.html">Downloads</a>
-        <a href="security.html">Security</a>
-        <a href="docs.html">Docs</a>
-        <a href="faq.html">FAQ</a>
-        <a href="legal.html">Privacy &amp; EULA</a>
+    <div class="wrap">
+      <div class="foot-grid">
+        <div class="foot-col">
+          <div class="brand" style="margin-bottom:10px"><span class="brand-badge">✓</span> ACH Preflight</div>
+          <p style="margin:0;color:var(--muted);max-width:280px">Offline-first ACH creation, inspection, validation, and repair software by <strong>CodeBind</strong>.</p>
+        </div>
+        <div class="foot-col">
+          <h4>Product</h4>
+          <a href="downloads.html">Downloads (Win / Mac / Linux)</a>
+          <a href="pricing.html">Early Bird Pricing</a>
+          <a href="security.html">Security Architecture</a>
+          <a href="docs.html">User Guide &amp; Docs</a>
+        </div>
+        <div class="foot-col">
+          <h4>Free Browser Tools</h4>
+          <a href="ach-validator.html">ACH / NACHA Validator</a>
+          <a href="nacha-decoder.html">NACHA Record Decoder</a>
+          <a href="ach-control-totals.html">Control Totals Calculator</a>
+          <a href="ach-comparator.html">ACH File Comparator</a>
+          <a href="aba-routing-checker.html">ABA Routing Checker</a>
+          <a href="ach-return-codes.html">Return &amp; NOC Codes</a>
+        </div>
+        <div class="foot-col">
+          <h4>Company &amp; Legal</h4>
+          <a href="faq.html">FAQ</a>
+          <a href="legal.html">Privacy Policy</a>
+          <a href="legal.html">EULA &amp; Refund Policy</a>
+          <a href="mailto:support@achpreflight.com">support@achpreflight.com</a>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>© 2026 ACH Preflight by CodeBind. All rights reserved.</span>
+        <span>100% Local Processing · Structural validation does not guarantee bank acceptance.</span>
       </div>
     </div>
   </footer>
+
+  <script>
+    const tabs = document.querySelectorAll('.app-tab');
+    tabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.pane;
+        tabs.forEach((b) => b.classList.toggle('active', b === btn));
+        ['inspector', 'raw', 'vault'].forEach((id) => {
+          document.getElementById(`pane-${id}`).hidden = id !== target;
+        });
+      });
+    });
+  </script>
 </body>
 </html>
