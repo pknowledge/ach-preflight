@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>User Guide &amp; Documentation — ACH Preflight</title>
+  <meta name="description" content="Step-by-step documentation for ACH Preflight: installing, creating NACHA batches, encrypting payees and projects, fixing Raw File errors, and offline activation." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span> ACH Preflight</a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a href="security.html">Security</a>
+        <a href="docs.html" class="active">Docs</a>
+        <a href="faq.html">FAQ</a>
+        <a class="btn sm primary" href="pricing.html">Buy License</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <h1>ACH Preflight User Guide</h1>
+        <p>Quick-start documentation for creating, validating, repairing, and securing ACH files offline.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:12px">
+      <div class="wrap faq-list">
+        <div class="card">
+          <h3>1. Create a Batch &amp; Save Projects (<code>.achproj</code>)</h3>
+          <p>Click <strong>+ Create ACH File</strong> to open the 3-step wizard: (1) choose company/bank routing &amp; SEC preset, (2) add recipients manually, via CSV import, or from your Payee Vault, and (3) review &amp; export <code>.ach</code>. Use <strong>Save Project</strong> (<code>Ctrl+S</code>) to save your progress as an <code>.achproj</code> file and switch between multiple client batches.</p>
+        </div>
+        <div class="card">
+          <h3>2. Encrypt Payees &amp; Projects (12+ Char Passphrase)</h3>
+          <p>Open <strong>Payees &amp; Banks</strong> and set a passphrase of at least <strong>12 characters</strong>. Your Payee Vault and saved projects are encrypted locally with <strong>AES-256-GCM</strong> (600,000 PBKDF2-SHA256 iterations, purpose-bound AAD). Use <strong>Change Passphrase</strong> anytime to re-encrypt both databases, and export <code>.achvault</code> backups regularly.</p>
+        </div>
+        <div class="card">
+          <h3>3. Inspect, Auto-Fix &amp; Edit in Raw File Preview</h3>
+          <p>Drop any <code>.ach</code>, <code>.txt</code>, or ISO 20022 <code>pain.001.001.03</code> <code>.xml</code> file anywhere in the app. Use <strong>Issues</strong> to jump to the exact line and column, click <strong>Auto-Fix</strong> to repair lengths, accents, control totals, and padding, or edit any field directly in the <strong>Raw file</strong> right-side preview and click <strong>Save &amp; Recalculate</strong>. Click <strong>Edit as Project</strong> to load any uploaded file into the Wizard table.</p>
+        </div>
+        <div class="card">
+          <h3>4. NOC (Addenda 98) vs Return (Addenda 99)</h3>
+          <p>ACH Preflight labels <strong>Addenda 98</strong> as <em>Notification of Change (NOC)</em> with <code>C01–C13</code> guidance and <strong>Addenda 99</strong> as <em>Return / Dishonored Return</em> with <code>R01–R85</code> explanations.</p>
+        </div>
+        <div class="card">
+          <h3>5. Offline License Activation</h3>
+          <p>Click <strong>License Key…</strong> in the bottom-left status bar and paste the <code>ACHP-...</code> key from your purchase email. Verification runs locally via Ed25519 signature check with no internet connection required.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="index.html">Home</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a href="security.html">Security</a>
+        <a href="faq.html">FAQ</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

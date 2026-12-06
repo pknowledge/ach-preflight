@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ACH Preflight</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Desktop Sidebar -->
+    <aside class="sidebar">
+      <button class="brand brand-btn" id="homeBtn" title="Home">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2 3 6v6c0 5 3.8 9.4 9 10 5.2-.6 9-5 9-10V6l-9-4Zm-1.2 14.2-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4-6.3 6.3Z"/></svg>
+        <span>ACH Preflight</span>
+      </button>
+
+      <nav class="side-nav">
+        <button class="nav-item active" data-nav="home" id="navHome">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-item" data-nav="create" id="navCreate">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2Z"/></svg>
+          <span>Create ACH File</span>
+        </button>
+        <button class="nav-item" data-nav="payees" id="payeesBtn">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3Zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3Zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5Zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5Z"/></svg>
+          <span>Payees &amp; Banks</span>
+        </button>
+        <button class="nav-item" data-nav="csv" id="csvGenBtn">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm4 18H6V4h7v5h5v11Zm-8-7h2v2h2v2h-2v2h-2v-2H8v-2h2v-2Z"/></svg>
+          <span>CSV → ACH</span>
+        </button>
+        <button class="nav-item" data-nav="results" id="navInspector" disabled>
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5Zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14Z"/></svg>
+          <span>File Inspector</span>
+        </button>
+      </nav>
+
+      <div class="side-section">
+        <div class="side-label">Utilities</div>
+        <button class="side-link" id="mergeBtn">⇄ Merge .ach Files…</button>
+        <input type="file" id="mergeInput" accept=".ach,.txt,.dat,.nacha,text/plain" multiple hidden />
+        <button class="side-link" id="reverseBtn" disabled>↺ Create Reversal Batch</button>
+        <button class="side-link" id="quickCsvBtn" disabled>⤓ ACH → CSV / Excel</button>
+        <button class="side-link" id="editAsProjectBtn" disabled>✎ Edit as Project</button>
+      </div>
+
+      <div class="side-section">
+        <div class="side-label">Quick Samples</div>
+        <button class="side-link" data-sample="valid-payroll.ach">✓ Clean Payroll (.ach)</button>
+        <button class="side-link" data-sample="broken-payroll.ach">✕ Broken Payroll (.ach)</button>
+      </div>
+
+      <div class="side-footer">
+        <label class="toggle" title="Hide account numbers on screen and in exports">
+          <input type="checkbox" id="maskToggle" checked /> <span>Mask accounts</span>
+        </label>
+        <button class="side-link" id="licenseBtn" style="margin-top:6px;padding-left:0">🔑 License Key…</button>
+      </div>
+    </aside>
+
+    <!-- Right Workspace -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="file-name" id="fileName">Dashboard · Ready</div>
+        <div class="actions">
+          <button id="undoBtn" class="btn" disabled title="Undo last edit (Ctrl+Z)">↶ Undo</button>
+          <button id="openBtn" class="btn primary">Open .ach File…</button>
+          <div class="menu" id="exportMenu">
+            <button class="btn" id="exportBtn" disabled>Export ▾</button>
+            <div class="menu-list" hidden>
+              <button data-export="ach">Save .ach file…</button>
+              <button data-export="pain001">ISO 20022 (pain.001 XML)</button>
+              <button data-export="report">Audit report (HTML)</button>
+              <button data-export="print">Print / Save as PDF</button>
+              <button data-export="entries">Entries (CSV)</button>
+              <button data-export="issues">Issues (CSV)</button>
+            </div>
+          </div>
+        </div>
+        <input type="file" id="fileInput" accept=".ach,.txt,.dat,.nacha,.xml,.achproj,text/plain,application/xml,text/xml" hidden />
+      </header>
+
+      <main>
+        <!-- Dashboard / Home -->
+        <section id="empty" class="empty">
+          <div class="home-wrap">
+            <div class="workflow-card">
+              <div class="drop-head">
+                <div>
+                  <h2 style="margin:0 0 4px">Create a New ACH Payment File</h2>
+                  <p class="muted" style="margin:0">Guided 3-step wizard for Payroll Direct Deposit, Vendor Payments, or Customer Debits — no accounting jargon required.</p>
+                </div>
+                <div class="drop-actions">
+                  <button class="btn primary" id="startWizardBtn">Start Create ACH Wizard →</button>
+                  <button class="btn" id="payeesBtn2">Payee Vault</button>
+                  <button class="btn" id="csvGenBtn2">Quick CSV → ACH</button>
+                </div>
+              </div>
+              <div class="steps-grid" style="margin-top:14px">
+                <button class="step-tile" id="wizJump1">
+                  <div class="step-icon blue"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 10h3v7H4v-7Zm6.5 0h3v7h-3v-7ZM2 19h20v3H2v-3Zm15-9h3v7h-3v-7Zm-5-9L2 6v2h20V6l-10-5Z"/></svg></div>
+                  <span class="step-num">Step 1</span>
+                  <strong>Bank &amp; Company</strong>
+                  <span class="muted">Pick your bank, company EIN &amp; pay date</span>
+                </button>
+                <button class="step-tile" id="wizJump2">
+                  <div class="step-icon indigo"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3Zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3Zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5Zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5Z"/></svg></div>
+                  <span class="step-num">Step 2</span>
+                  <strong>Add Recipients</strong>
+                  <span class="muted">Type rows directly, import CSV, or load Payee Vault</span>
+                </button>
+                <button class="step-tile" id="step3Btn">
+                  <div class="step-icon green"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg></div>
+                  <span class="step-num">Step 3</span>
+                  <strong>Review &amp; Save .ach</strong>
+                  <span class="muted">Auto-validated totals ready for bank upload</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="workflow-card" id="projectsCard" hidden>
+              <div class="workflow-head">
+                <h2 style="margin:0;font-size:17px">Saved Projects</h2>
+                <span class="muted">Resume incomplete batches or switch between clients</span>
+                <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+                  <button class="btn" id="dashOpenProjBtn">Open .achproj…</button>
+                  <button class="btn" id="dashNewProjBtn">+ New Project</button>
+                </div>
+              </div>
+              <div id="projectsList" class="proj-list"></div>
+            </div>
+
+            <div class="drop" id="dropZone">
+              <div class="drop-head">
+                <div>
+                  <h2>Check or Auto-Fix an Existing <code>.ach</code> File</h2>
+                  <p class="muted">Drop a NACHA-formatted <code>.ach</code> / <code>.txt</code> file anywhere to validate routing numbers, control totals, and padding.</p>
+                </div>
+                <div class="drop-actions">
+                  <button class="btn primary" id="openBtn2">Open .ach file…</button>
+                  <button class="btn" data-sample="broken-payroll.ach">Try broken sample</button>
+                  <button class="btn" data-sample="valid-payroll.ach">Try clean sample</button>
+                </div>
+              </div>
+              <ul class="checks">
+                <li>Routing check digits</li><li>Batch &amp; file control totals</li><li>Entry hash &amp; block count</li>
+                <li>Record lengths &amp; padding</li><li>Prenotes, trace numbers, addenda</li><li>Duplicate payments</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Self-Guided 3-Step Create ACH Wizard -->
+        <section id="createWizard" class="csv-gen" hidden>
+          <div class="csv-head">
+            <div>
+              <h2>Create ACH File</h2>
+              <p class="muted">Project drafts are encrypted locally when the Payee Vault is unlocked. Without it, changes remain in memory only.</p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <select id="wProjSelect" class="proj-select" title="Switch active project"></select>
+              <button class="btn primary" id="wSaveProjBtn" title="Save existing changes to project file (Ctrl+S)">Save Project</button>
+              <button class="btn" id="wNewProjBtn">+ New Project</button>
+              <button class="btn" id="wResetDraftBtn" title="Delete current project">Delete Project</button>
+              <button class="btn" id="wizCloseBtn">← Dashboard</button>
+            </div>
+          </div>
+
+          <div class="wiz-stepper" id="wizStepper">
+            <button class="wiz-step active" data-wstep="1"><span>1</span> Bank &amp; Company</button>
+            <div class="wiz-line"></div>
+            <button class="wiz-step" data-wstep="2"><span>2</span> Add Recipients <em id="wizCountBadge">0</em></button>
+            <div class="wiz-line"></div>
+            <button class="wiz-step" data-wstep="3"><span>3</span> Review &amp; Create</button>
+          </div>
+
+          <!-- Step 1: Bank & Company -->
+          <div id="wizStep1" class="csv-card">
+            <h3>Step 1 · Who is sending this payment?</h3>
+            <div class="field-2">
+              <label class="field-row"><span>Project / Output File Name</span><input id="wProjectName" value="payroll-batch" placeholder="e.g. dec-payroll-acme" maxlength="60" /></label>
+              <label class="field-row"><span>What are you sending?</span>
+                <select id="wPurpose">
+                  <option value="payroll">Payroll Direct Deposit (PPD · PAYROLL)</option>
+                  <option value="vendor">Vendor / Supplier Payments (CCD · PURCHASE)</option>
+                  <option value="collect">Customer Collections / Debits (PPD · COLLECT)</option>
+                </select>
+              </label>
+            </div>
+            <label class="field-row"><span>Your Bank Preset</span>
+              <select id="wPreset"></select>
+            </label>
+            <div class="field-2">
+              <label class="field-row"><span>Company Name (max 16 chars)</span><input id="wCompanyName" value="ACME WIDGETS INC" maxlength="16" /></label>
+              <label class="field-row"><span>Company Tax ID / EIN (max 10 chars)</span><input id="wCompanyId" value="1234567890" maxlength="10" /></label>
+            </div>
+            <div class="field-3">
+              <label class="field-row"><span>Bank Routing # (9 digits)</span><input id="wDestRouting" value="021000021" maxlength="9" /></label>
+              <label class="field-row"><span>Bank Name</span><input id="wDestName" value="JPMORGAN CHASE" maxlength="23" /></label>
+              <label class="field-row"><span>Pay / Effective Date</span><input id="wEffDate" type="date" /></label>
+            </div>
+            <label class="toggle" style="margin-top:8px">
+              <input type="checkbox" id="wBalanced" /> <span>My bank requires a balancing offset entry (auto-debits/credits your funding account)</span>
+            </label>
+            <div id="wOffsetFields" class="field-2" hidden style="margin-top:10px">
+              <label class="field-row"><span>Funding Account Routing #</span><input id="wOffsetRouting" value="021000021" maxlength="9" /></label>
+              <label class="field-row"><span>Funding Account Number</span><input id="wOffsetAccount" placeholder="Enter company checking #" maxlength="17" /></label>
+            </div>
+            <div id="wStep1Err" class="csv-status" style="margin-top:10px"></div>
+            <div class="wiz-footer">
+              <span></span>
+              <button class="btn primary" id="wNext1Btn">Next: Add Recipients →</button>
+            </div>
+          </div>
+
+          <!-- Step 2: Add Recipients -->
+          <div id="wizStep2" class="csv-card" hidden>
+            <div class="vault-toolbar">
+              <div>
+                <h3 style="margin:0">Step 2 · Who is getting paid (or debited)?</h3>
+                <p class="muted" style="margin:2px 0 0;font-size:12px">Type recipients below, import a CSV spreadsheet, or pull from your encrypted Payee Vault.</p>
+              </div>
+              <div class="vault-filters">
+                <button class="btn" id="wImportCsvBtn">Import CSV…</button>
+                <input type="file" id="wCsvInput" accept=".csv,text/csv,text/plain" hidden />
+                <button class="btn" id="wLoadSampleBtn">Load 5 Sample Employees</button>
+                <button class="btn" id="wLoadVaultBtn">Load from Payee Vault</button>
+              </div>
+            </div>
+
+            <form id="wAddForm" class="vault-add-grid" style="margin-bottom:12px">
+              <input id="wrName" placeholder="Recipient Name" required maxlength="22" />
+              <input id="wrRouting" placeholder="Routing (9)" required maxlength="9" />
+              <input id="wrAccount" placeholder="Account #" required maxlength="17" />
+              <input id="wrAmount" placeholder="Amount ($)" required />
+              <select id="wrType">
+                <option value="credit">Checking Credit</option>
+                <option value="savings credit">Savings Credit</option>
+                <option value="debit">Checking Debit</option>
+                <option value="prenote">Prenote ($0.00)</option>
+              </select>
+              <input id="wrId" placeholder="ID (optional)" maxlength="15" />
+              <input id="wrAddenda" placeholder="Memo (optional)" maxlength="80" />
+              <button type="submit" class="btn primary">+ Add</button>
+            </form>
+            <div id="wAddErr" class="csv-status" style="margin-bottom:8px"></div>
+
+            <div class="batch" style="margin-bottom:12px">
+              <table>
+                <thead><tr><th style="width:34px">#</th><th>Name</th><th>Routing</th><th>Account</th><th>Type</th><th class="num">Amount ($)</th><th>ID / Memo</th><th style="width:54px"></th></tr></thead>
+                <tbody id="wRows"></tbody>
+              </table>
+              <div id="wPager" class="more" hidden></div>
+            </div>
+
+            <div class="wiz-footer">
+              <button class="btn" id="wBack2Btn">← Back: Bank &amp; Company</button>
+              <button class="btn primary" id="wNext2Btn" disabled>Next: Review &amp; Create →</button>
+            </div>
+          </div>
+
+          <!-- Step 3: Review & Create -->
+          <div id="wizStep3" class="csv-card" hidden>
+            <h3>Step 3 · Review &amp; Create ACH File</h3>
+            <div id="wReviewStatus" class="status pass" style="margin-bottom:14px"></div>
+            <div style="overflow-x:auto;margin-bottom:16px">
+              <table class="summary-mini">
+                <thead><tr><th>Company &amp; Bank</th><th>Effective Date</th><th>Credits</th><th>Debits</th><th>Pre-Notes</th><th>Total Entries</th></tr></thead>
+                <tbody><tr><td id="wrCompany">—</td><td id="wrDate">—</td><td id="wrCredits">0 · $0.00</td><td id="wrDebits">0 · $0.00</td><td id="wrPrenotes">0</td><td id="wrTotal">0</td></tr></tbody>
+              </table>
+            </div>
+            <div id="wStep3Err" class="csv-status"></div>
+            <div class="wiz-footer">
+              <button class="btn" id="wBack3Btn">← Back: Edit Recipients</button>
+              <div class="csv-actions">
+                <button class="btn" id="wPrenoteBtn">Create $0.00 Prenote Test</button>
+                <button class="btn" id="wInspectBtn">Inspect 94-Column File</button>
+                <button class="btn primary" id="wSaveBtn">Create &amp; Save .ach File…</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Encrypted Payee Address Book -->
+        <section id="payeeVault" class="csv-gen" hidden>
+          <div class="csv-head">
+            <div>
+              <h2>Encrypted Payee Address Book</h2>
+              <p class="muted">Save employees, vendors, and origination accounts locally with AES-256-GCM encryption.</p>
+            </div>
+            <button class="btn" id="vaultCloseBtn">← Dashboard</button>
+          </div>
+
+          <div id="vaultLockCard" class="csv-card vault-lock">
+            <h3 id="vaultLockTitle">Create Encrypted Payee Vault</h3>
+            <p class="muted" id="vaultLockDesc">Payee records and project drafts are encrypted locally with AES-256-GCM. Use a strong passphrase of at least 12 characters. Keep your passphrase safe: it cannot be recovered.</p>
+            <div class="vault-pass-row">
+              <input type="password" id="vaultPassInput" placeholder="Create / enter passphrase (min 12 characters)" />
+              <button class="btn primary" id="vaultUnlockBtn">Create &amp; Unlock</button>
+              <button class="btn" id="vaultImportBtn">Import backup…</button>
+              <input type="file" id="vaultImportInput" accept=".achvault,.json" hidden />
+            </div>
+            <label class="toggle" id="vaultDemoWrap" style="margin-top:10px">
+              <input type="checkbox" id="vaultDemoCheck" checked /> <span>Pre-fill with 4 demo employees &amp; vendors</span>
+            </label>
+            <div id="vaultLockErr" class="csv-status" style="margin-top:10px"></div>
+            <div id="vaultResetWrap" hidden style="margin-top:12px">
+              <button class="btn" id="vaultResetBtn">Reset / Delete local vault</button>
+            </div>
+          </div>
+
+          <div id="vaultBody" hidden>
+            <div class="csv-card" style="margin-bottom:14px">
+              <div class="vault-toolbar">
+                <div class="vault-filters">
+                  <select id="vaultGroupFilter"><option value="all">All groups</option><option value="Payroll">Payroll</option><option value="Vendors">Vendors</option></select>
+                  <button class="btn" id="vaultSelectAllBtn">Select visible</button>
+                  <button class="btn" id="vaultClearSelBtn">Clear selection</button>
+                  <button class="btn" id="vaultImportCsvBtn">Import CSV…</button>
+                  <input type="file" id="vaultImportCsvInput" accept=".csv,text/csv,text/plain" hidden />
+                  <button class="btn" id="vaultAbaUpdateBtn">Update Bank ABA…</button>
+                </div>
+                <div class="vault-filters">
+                  <button class="btn" id="vaultBackupBtn">Export encrypted backup…</button>
+                  <button class="btn" id="vaultChangePassBtn">Change passphrase</button>
+                  <button class="btn" id="vaultLockBtn">Lock vault</button>
+                </div>
+              </div>
+
+              <form id="addPayeeForm" class="vault-add-grid">
+                <input id="pName" placeholder="Payee Name" required maxlength="22" />
+                <input id="pRouting" placeholder="Routing (9)" required maxlength="9" />
+                <input id="pAccount" placeholder="Account #" required maxlength="17" />
+                <input id="pAmount" placeholder="Amount" required />
+                <select id="pType"><option value="credit">Checking Credit</option><option value="savings credit">Savings Credit</option><option value="debit">Checking Debit</option><option value="prenote">Prenote ($0.00)</option></select>
+                <select id="pGroup"><option value="Payroll">Payroll</option><option value="Vendors">Vendors</option></select>
+                <input id="pId" placeholder="ID (optional)" maxlength="15" />
+                <button type="submit" class="btn primary">+ Add Payee</button>
+              </form>
+            </div>
+
+            <div class="batch" style="margin-bottom:14px">
+              <table>
+                <thead><tr><th style="width:36px"></th><th>Name</th><th>Group</th><th>Routing</th><th>Account</th><th>Type</th><th class="num">Amount ($)</th><th>ID</th><th style="width:60px"></th></tr></thead>
+                <tbody id="vaultRows"></tbody>
+              </table>
+            </div>
+
+            <div class="csv-card vault-run-bar">
+              <div style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:260px">
+                <div class="vault-filters">
+                  <span class="muted" style="font-size:12px">Origination Account:</span>
+                  <select id="vaultOrigSelect"></select>
+                  <button class="btn" id="vaultSaveOrigBtn" title="Save current Bank &amp; Batch settings as an origination profile">Save current bank profile</button>
+                </div>
+                <table class="summary-mini" id="vaultSummaryTable">
+                  <thead><tr><th>Debits</th><th>Credits</th><th>Pre-Notes</th><th>Total Entries</th><th>Effective Date</th></tr></thead>
+                  <tbody><tr><td id="vsDebits">0 · $0.00</td><td id="vsCredits">0 · $0.00</td><td id="vsPrenotes">0</td><td id="vsTotal">0</td><td id="vsDate">—</td></tr></tbody>
+                </table>
+                <div id="vaultRunSummary" class="muted" style="font-size:12px">0 payees selected</div>
+              </div>
+              <div class="csv-actions">
+                <button class="btn" id="vaultPrenoteBtn" disabled title="Generate $0.00 prenote test batch for selected payees">$0.00 Prenote Test</button>
+                <button class="btn primary" id="vaultGenBtn" disabled>Create ACH File (Inspect)</button>
+                <button class="btn" id="vaultSaveAchBtn" disabled>Create &amp; Save .ach…</button>
+              </div>
+            </div>
+          </div>
+          <div id="vaultPassModal" class="csv-card" hidden style="margin-top:14px;max-width:560px">
+            <h3>Change Vault Passphrase</h3>
+            <p class="muted">Choose at least 12 characters. The vault and saved project drafts will be re-encrypted locally.</p>
+            <label class="field-row"><span>New passphrase</span><input id="vaultNewPass" type="password" autocomplete="new-password" minlength="12" maxlength="1024" /></label>
+            <label class="field-row"><span>Confirm new passphrase</span><input id="vaultConfirmPass" type="password" autocomplete="new-password" minlength="12" maxlength="1024" /></label>
+            <div id="vaultPassErr" class="csv-status" role="status"></div>
+            <div class="csv-actions">
+              <button class="btn" id="vaultPassCancelBtn" type="button">Cancel</button>
+              <button class="btn primary" id="vaultPassSaveBtn" type="button">Re-encrypt vault</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- CSV to ACH Generator -->
+        <section id="csvGen" class="csv-gen" hidden>
+          <div class="csv-head">
+            <div>
+              <h2>Create ACH File from CSV</h2>
+              <p class="muted">Convert payroll or vendor CSV spreadsheets into a 94-character NACHA-formatted file 100% offline.</p>
+            </div>
+            <button class="btn" id="csvCloseBtn">← Dashboard</button>
+          </div>
+          <div class="csv-grid">
+            <div class="csv-card">
+              <h3>1. Bank &amp; Batch Settings</h3>
+              <label class="field-row"><span>Bank Preset</span>
+                <select id="csvPreset"></select>
+              </label>
+              <div class="field-2">
+                <label class="field-row"><span>Destination Routing (9 digits)</span><input id="cfgDestRouting" value="021000021" maxlength="9" /></label>
+                <label class="field-row"><span>Destination Bank Name</span><input id="cfgDestName" value="JPMORGAN CHASE" maxlength="23" /></label>
+              </div>
+              <div class="field-2">
+                <label class="field-row"><span>Originator / Tax ID (10 chars)</span><input id="cfgOriginId" value="1234567890" maxlength="10" /></label>
+                <label class="field-row"><span>Originator Name</span><input id="cfgOriginName" value="ACME WIDGETS INC" maxlength="23" /></label>
+              </div>
+              <div class="field-2">
+                <label class="field-row"><span>Company Name (16 chars)</span><input id="cfgCompanyName" value="ACME WIDGETS INC" maxlength="16" /></label>
+                <label class="field-row"><span>Company ID (10 chars)</span><input id="cfgCompanyId" value="1234567890" maxlength="10" /></label>
+              </div>
+              <div class="field-3">
+                <label class="field-row"><span>SEC Code</span>
+                  <select id="cfgSec"><option value="PPD">PPD · Payroll</option><option value="CCD">CCD · Vendor</option><option value="WEB">WEB · Internet</option></select>
+                </label>
+                <label class="field-row"><span>Entry Description</span><input id="cfgDesc" value="PAYROLL" maxlength="10" list="descPresets" />
+                  <datalist id="descPresets"><option value="PAYROLL"></option><option value="PURCHASE"></option><option value="VENDOR PMT"></option><option value="COLLECT"></option></datalist>
+                </label>
+                <label class="field-row"><span>Effective Date</span><input id="cfgEffDate" type="date" /></label>
+              </div>
+              <label class="toggle" style="margin-top:10px">
+                <input type="checkbox" id="cfgBalanced" /> <span>Add balancing offset entry (required by some banks)</span>
+              </label>
+              <div id="offsetFields" class="field-2" hidden style="margin-top:8px">
+                <label class="field-row"><span>Offset Routing</span><input id="cfgOffsetRouting" value="021000021" maxlength="9" /></label>
+                <label class="field-row"><span>Offset Account</span><input id="cfgOffsetAccount" placeholder="Funding account number" maxlength="17" /></label>
+              </div>
+            </div>
+
+            <div class="csv-card">
+              <h3>2. CSV Data &amp; Column Mapping</h3>
+              <div class="csv-upload-bar">
+                <button class="btn primary" id="csvPickBtn">Choose CSV file…</button>
+                <button class="btn" id="csvSampleBtn">Load sample CSV</button>
+                <span class="muted" id="csvFileLabel">No CSV loaded</span>
+                <input type="file" id="csvFileInput" accept=".csv,text/csv,text/plain" hidden />
+              </div>
+              <div id="csvMapping" class="csv-map" hidden></div>
+              <div id="csvStatus" class="csv-status"></div>
+              <div class="csv-actions">
+                <button class="btn primary" id="csvGenerateBtn" disabled>Generate &amp; Inspect</button>
+                <button class="btn" id="csvSaveBtn" disabled>Save .ach file…</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Results / Inspector -->
+        <section id="results" hidden>
+          <div class="status" id="status"></div>
+          <div class="cards" id="cards"></div>
+          <nav class="tabs" role="tablist">
+            <button role="tab" data-tab="issues" class="active">Issues <span class="count" id="issueCount"></span></button>
+            <button role="tab" data-tab="entries">Batches &amp; entries</button>
+            <button role="tab" data-tab="raw">Raw file</button>
+          </nav>
+
+          <div class="tab-panel" id="tab-issues"></div>
+
+          <div class="tab-panel" id="tab-entries" hidden>
+            <div class="toolbar">
+              <input type="search" id="entrySearch" placeholder="Search name, ID, routing, amount, trace…" />
+              <button class="btn primary" id="addEntryBtn">+ Add Entry</button>
+              <button class="btn" id="openInWizardBtn" title="Load this file into a Project so you can edit in the Wizard and save .achproj">Edit as Project</button>
+            </div>
+            <div id="batches"></div>
+          </div>
+
+          <div class="tab-panel raw-layout" id="tab-raw" hidden>
+            <div class="raw-main">
+              <div class="ruler" id="ruler"></div>
+              <div class="raw-scroll" id="rawScroll"><div class="raw-spacer" id="rawSpacer"><div class="raw-rows" id="rawRows"></div></div></div>
+            </div>
+            <aside class="raw-detail" id="rawDetail"><p class="muted">Click a line to see its fields.</p></aside>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom Desktop Status Bar -->
+      <footer class="statusbar">
+        <span><span class="dot-ok">●</span> 100% Offline · Zero Network Access</span>
+        <span style="display:flex;gap:14px"><span id="statusLicense">Evaluation Mode</span><span id="statusVault">Vault: Locked</span></span>
+      </footer>
+    </div>
+  </div>
+
+  <div class="drag-overlay" id="dragOverlay" hidden><div>Drop to check file</div></div>
+
+  <!-- Inline ACH Entry Editor Modal -->
+  <div class="modal-backdrop" id="editEntryModal" hidden>
+    <div class="modal-card">
+      <div class="csv-head" style="margin-bottom:12px">
+        <h3 style="margin:0" id="editModalTitle">Edit ACH Entry</h3>
+        <button class="btn" id="editCancelBtn">✕</button>
+      </div>
+      <form id="editEntryForm">
+        <div class="field-2">
+          <label class="field-row"><span>Receiver Name (22 chars)</span><input id="edName" required maxlength="22" /></label>
+          <label class="field-row"><span>ID Number (15 chars)</span><input id="edId" maxlength="15" /></label>
+        </div>
+        <div class="field-2">
+          <label class="field-row"><span>9-Digit Routing #</span><input id="edRouting" required maxlength="9" /></label>
+          <label class="field-row"><span>Account Number</span><input id="edAccount" maxlength="17" /></label>
+        </div>
+        <div class="field-2">
+          <label class="field-row"><span>Amount ($)</span><input id="edAmount" required /></label>
+          <label class="field-row"><span>Transaction Code</span><select id="edTxCode"></select></label>
+        </div>
+        <div id="editModalErr" class="csv-status"></div>
+        <div class="csv-actions" style="justify-content:flex-end;margin-top:10px">
+          <button type="button" class="btn" id="editCancelBtn2">Cancel</button>
+          <button type="submit" class="btn primary">Save &amp; Recalculate Totals</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Offline License Key Modal -->
+  <div class="modal-backdrop" id="licenseModal" hidden>
+    <div class="modal-card">
+      <div class="csv-head" style="margin-bottom:10px">
+        <h3 style="margin:0">Offline License Activation</h3>
+        <button class="btn" id="licCloseBtn">✕</button>
+      </div>
+      <p class="muted" style="margin:0 0 12px;font-size:13px">Paste your Ed25519-signed license key (<code>ACHP-...</code>). Verification happens 100% offline with zero network calls.</p>
+      <div id="licCurrent" class="csv-status"></div>
+      <label class="field-row"><span>License Key</span>
+        <input id="licInput" placeholder="ACHP-..." />
+      </label>
+      <div id="licErr" class="csv-status"></div>
+      <div class="csv-actions" style="justify-content:flex-end;margin-top:10px">
+        <button class="btn" id="licRemoveBtn" hidden>Remove License</button>
+        <button class="btn primary" id="licActivateBtn">Activate Offline</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Update Bank ABA Modal -->
+  <div class="modal-backdrop" id="abaModal" hidden>
+    <div class="modal-card">
+      <div class="csv-head" style="margin-bottom:10px">
+        <h3 style="margin:0">Update Bank ABA Routing Number</h3>
+        <button class="btn" id="abaCloseBtn">✕</button>
+      </div>
+      <form id="abaForm">
+        <div class="field-2">
+          <label class="field-row"><span>Old 9-Digit Routing #</span><input id="abaOld" required maxlength="9" /></label>
+          <label class="field-row"><span>New 9-Digit Routing #</span><input id="abaNew" required maxlength="9" /></label>
+        </div>
+        <div id="abaErr" class="csv-status"></div>
+        <div class="csv-actions" style="justify-content:flex-end;margin-top:10px">
+          <button type="button" class="btn" id="abaCancelBtn">Cancel</button>
+          <button type="submit" class="btn primary">Update Matching Payees</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Save Bank Profile Modal -->
+  <div class="modal-backdrop" id="profileModal" hidden>
+    <div class="modal-card">
+      <div class="csv-head" style="margin-bottom:10px">
+        <h3 style="margin:0">Save Origination Bank Profile</h3>
+        <button class="btn" id="profCloseBtn">✕</button>
+      </div>
+      <form id="profileForm">
+        <label class="field-row"><span>Profile Name</span><input id="profName" required maxlength="60" /></label>
+        <div id="profErr" class="csv-status"></div>
+        <div class="csv-actions" style="justify-content:flex-end;margin-top:10px">
+          <button type="button" class="btn" id="profCancelBtn">Cancel</button>
+          <button type="submit" class="btn primary">Save Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

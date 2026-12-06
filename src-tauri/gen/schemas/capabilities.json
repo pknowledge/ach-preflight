@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Offline-only capability: local file dialog and window controls, zero network permissions.","local":true,"windows":["main"],"permissions":["core:default","dialog:allow-save","dialog:allow-open"]}}

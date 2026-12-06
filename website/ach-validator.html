@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free Online ACH / NACHA File Validator (100% Client-Side) — ACH Preflight</title>
+  <meta name="description" content="Validate NACHA .ach files directly in your browser with zero server uploads. Checks ABA routing digits, batch/file control totals, entry hashes, and record lengths." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span> ACH Preflight</a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="ach-validator.html" class="active">Free Validator</a>
+        <a href="aba-routing-checker.html">Routing Checker</a>
+        <a href="ach-return-codes.html">Return Codes</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● 100% Browser-Only · Your ACH File Never Leaves Your Device</div>
+        <h1>Free Online ACH / NACHA File Validator</h1>
+        <p>Paste or open a NACHA <code>.ach</code> / <code>.txt</code> file to check 94-character record lengths, ABA routing check digits, control totals, and padding locally in your browser.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:12px">
+      <div class="wrap" style="max-width:920px">
+        <div class="card" style="margin-bottom:18px">
+          <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px">
+            <strong>Paste ACH Content or Open File</strong>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn sm" id="sampleBtn">Load Sample File</button>
+              <label class="btn sm" style="margin:0">Open .ach File… <input type="file" id="fileInp" accept=".ach,.txt,.dat,.nacha" hidden /></label>
+              <button type="button" class="btn sm primary" id="validateBtn">Validate ACH</button>
+            </div>
+          </div>
+          <textarea id="achInput" rows="10" class="mono" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;resize:vertical" placeholder="Paste 94-character NACHA lines (starting with 101...)"></textarea>
+        </div>
+
+        <div id="valOut" hidden>
+          <div id="valSummary" class="card" style="margin-bottom:14px"></div>
+          <div id="valIssues" class="table-wrap" style="margin-bottom:18px"></div>
+        </div>
+
+        <div class="callout">
+          <div>
+            <h3>Need Auto-Fix, Inline Raw Editing &amp; Encrypted Payee Vault?</h3>
+            <p>Download <strong>ACH Preflight Desktop</strong> for 1-click Auto-Fix, batch creation, multi-project <code>.achproj</code> files, and 50,000+ entry performance.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Desktop App →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight · Free Client-Side Tools</div>
+      <div class="foot-links">
+        <a href="aba-routing-checker.html">Routing Checker</a>
+        <a href="ach-return-codes.html">Return Codes</a>
+        <a href="docs.html">Docs</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { analyzeAch, formatMoney } from './core/ach.js';
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const inp = document.getElementById('achInput');
+    const out = document.getElementById('valOut');
+    const sum = document.getElementById('valSummary');
+    const issEl = document.getElementById('valIssues');
+
+    const pad = (s, n) => String(s).padEnd(n, ' ').slice(0, n);
+    function sampleAch() {
+      const l1 = pad('101 021000021 12345678902612061200A094101JPMORGAN CHASE         ACME WIDGETS INC', 94);
+      const l5 = pad('5220ACME WIDGETS INC                    1234567890PPDPAYROLL   261207261207   1021000020000001', 94);
+      const l6 = pad('622021000021123456789        0000150000EMP001         JANE DOE              0021000020000001', 94);
+      const l8 = pad('82200000010002100002000000000000000001500001234567890                         021000020000001', 94);
+      const l9 = pad('9000001000001000000010002100002000000000000000000150000', 94);
+      const n9 = '9'.repeat(94);
+      return [l1, l5, l6, l8, l9, n9, n9, n9, n9, n9].join('\r\n') + '\r\n';
+    }
+
+    function runValidation() {
+      const text = inp.value;
+      if (!text.trim()) return;
+      const r = analyzeAch(text);
+      const s = r.summary;
+      out.hidden = false;
+      const badge = s.status === 'pass'
+        ? '<span style="color:var(--ok);font-weight:700">✓ PASSED (0 errors, 0 warnings)</span>'
+        : s.status === 'warn'
+        ? `<span style="color:#b45309;font-weight:700">⚠ PASSED WITH ${s.warnings} WARNING(S)</span>`
+        : `<span style="color:#b91c1c;font-weight:700">✕ FAILED (${s.errors} error(s), ${s.warnings} warning(s))</span>`;
+      sum.innerHTML = `<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div>${badge}</div>
+        <div class="mono">${s.batchCount} batch(es) · ${s.entryCount} entry/entries · Credits ${formatMoney(s.totalCreditCents)} · Debits ${formatMoney(s.totalDebitCents)}</div>
+      </div>`;
+      if (!r.issues.length) {
+        issEl.innerHTML = '<div style="padding:14px">No structural, routing, or control total issues detected.</div>';
+      } else {
+        issEl.innerHTML = `<table><thead><tr><th>Severity</th><th>Line</th><th>Field</th><th>Message</th></tr></thead><tbody>` +
+          r.issues.slice(0, 100).map((i) => `<tr><td><strong>${esc(i.severity.toUpperCase())}</strong></td><td class="mono">${i.line ?? ''}</td><td>${esc(i.field || '')}</td><td>${esc(i.message)}</td></tr>`).join('') +
+          '</tbody></table>';
+      }
+    }
+
+    document.getElementById('validateBtn').addEventListener('click', runValidation);
+    document.getElementById('sampleBtn').addEventListener('click', () => { inp.value = sampleAch(); runValidation(); });
+    document.getElementById('fileInp').addEventListener('change', async (ev) => {
+      const f = ev.target.files?.[0];
+      if (!f) return;
+      inp.value = await f.text();
+      runValidation();
+    });
+  </script>
+</body>
+</html>

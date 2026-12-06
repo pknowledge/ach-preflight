@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Security &amp; Offline Architecture — ACH Preflight</title>
+  <meta name="description" content="How ACH Preflight protects bank routing and account numbers: 100% offline processing, AES-256-GCM encryption, and zero cloud uploads." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span> ACH Preflight</a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a href="security.html" class="active">Security</a>
+        <a href="docs.html">Docs</a>
+        <a href="faq.html">FAQ</a>
+        <a class="btn sm primary" href="pricing.html">Buy License</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">Air-Gapped by Design</div>
+        <h1>Your financial data never leaves your computer.</h1>
+        <p>Unlike cloud ACH portals, ACH Preflight processes every NACHA file, payee record, and project batch locally on your workstation.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:16px">
+      <div class="wrap grid-2">
+        <div class="card">
+          <h3>AES-256-GCM Vault &amp; Project Encryption</h3>
+          <p>Payee databases, bank profiles, saved projects, and <code>.achproj</code> / <code>.achvault</code> files are encrypted locally using Web Crypto AES-256-GCM with <code>600,000</code> PBKDF2-SHA256 iterations, random 16-byte salts, 12-byte IVs, and purpose-bound authenticated data (AAD).</p>
+        </div>
+        <div class="card">
+          <h3>Zero Network Access &amp; Hardened File I/O</h3>
+          <p>The desktop application enforces a strict Content Security Policy (<code>connect-src 'self'</code>) with no remote API calls. Native file commands validate extensions, reject path traversal, canonicalize paths, and operate only on files you select.</p>
+        </div>
+        <div class="card">
+          <h3>Account Masking &amp; CSV Safety</h3>
+          <p>Account numbers are masked on screen and in exports by default, and CSV exports neutralize spreadsheet formula-injection characters (<code>=</code>, <code>+</code>, <code>-</code>, <code>@</code>).</p>
+        </div>
+        <div class="card">
+          <h3>Offline Ed25519 Licensing</h3>
+          <p>License keys are verified locally using an embedded Ed25519 public key. No phone-home activation server or signing secret is ever needed on your work computer.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="index.html">Home</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a href="faq.html">FAQ</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

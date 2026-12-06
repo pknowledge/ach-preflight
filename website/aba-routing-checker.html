@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Free ABA Routing Number Check-Digit Calculator &amp; Validator — ACH Preflight</title>
+  <meta name="description" content="Validate 9-digit US ABA routing numbers or compute the 9th check digit from an 8-digit prefix instantly in your browser." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span> ACH Preflight</a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="ach-validator.html">Free Validator</a>
+        <a href="aba-routing-checker.html" class="active">Routing Checker</a>
+        <a href="ach-return-codes.html">Return Codes</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● 100% Client-Side ABA Check-Digit Tool</div>
+        <h1>ABA Routing Number Validator</h1>
+        <p>Check whether a 9-digit US ACH routing number passes the NACHA / ABA Mod-10 check digit, or enter 8 digits to calculate the 9th check digit.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:12px">
+      <div class="wrap" style="max-width:720px">
+        <div class="card" style="margin-bottom:18px">
+          <label for="abaInp" style="display:block;font-weight:600;margin-bottom:8px">Enter 8 or 9 Digit Routing Number</label>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <input id="abaInp" maxlength="9" class="mono" style="flex:1;min-width:220px;padding:10px 12px;font-size:18px;border:1px solid var(--border);border-radius:8px" placeholder="e.g. 021000021" value="021000021" />
+            <button type="button" class="btn primary" id="checkBtn">Check Routing</button>
+          </div>
+          <div id="abaResult" style="margin-top:16px"></div>
+        </div>
+
+        <div class="callout">
+          <div>
+            <h3>Validate Full ACH Files Offline</h3>
+            <p>Check every routing number, account length, and control total in seconds with <strong>ACH Preflight</strong>.</p>
+          </div>
+          <a class="btn primary" href="ach-validator.html">Open Free ACH Validator →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="ach-validator.html">Free Validator</a>
+        <a href="ach-return-codes.html">Return Codes</a>
+        <a href="docs.html">Docs</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { abaCheckDigit, isValidRouting } from './core/ach.js';
+
+    const inp = document.getElementById('abaInp');
+    const out = document.getElementById('abaResult');
+
+    function update() {
+      const digits = inp.value.replace(/\D/g, '');
+      if (digits.length === 8) {
+        const cd = abaCheckDigit(digits);
+        out.innerHTML = `<div style="padding:12px;border-radius:8px;background:var(--ok-soft);color:var(--ok)">
+          <strong>9th Check Digit: ${cd}</strong> · Full 9-digit routing number: <span class="mono">${digits}${cd}</span>
+        </div>`;
+      } else if (digits.length === 9) {
+        const expected = abaCheckDigit(digits.slice(0, 8));
+        if (isValidRouting(digits)) {
+          out.innerHTML = `<div style="padding:12px;border-radius:8px;background:var(--ok-soft);color:var(--ok)">
+            <strong>✓ Valid ABA Routing Number</strong> · Check digit <code>${expected}</code> matches.
+          </div>`;
+        } else {
+          out.innerHTML = `<div style="padding:12px;border-radius:8px;background:#fef2f2;color:#b91c1c">
+            <strong>✕ Invalid Check Digit</strong> · Got <code>${digits[8]}</code>, expected <code>${expected}</code> (valid: <span class="mono">${digits.slice(0, 8)}${expected}</span>).
+          </div>`;
+        }
+      } else {
+        out.innerHTML = '<div style="color:var(--muted);font-size:14px">Enter 8 digits to compute the check digit, or 9 digits to validate.</div>';
+      }
+    }
+
+    inp.addEventListener('input', update);
+    document.getElementById('checkBtn').addEventListener('click', update);
+    update();
+  </script>
+</body>
+</html>

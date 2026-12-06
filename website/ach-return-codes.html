@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ACH Return Codes (R01–R85) &amp; NOC Codes (C01–C13) Lookup — ACH Preflight</title>
+  <meta name="description" content="Searchable reference table of US ACH Return Reason Codes (R01–R85) and Notification of Change codes (C01–C13)." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span> ACH Preflight</a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="ach-validator.html">Free Validator</a>
+        <a href="aba-routing-checker.html">Routing Checker</a>
+        <a href="ach-return-codes.html" class="active">Return Codes</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <h1>ACH Return &amp; NOC Reason Codes</h1>
+        <p>Instant lookup for <strong>Return Codes (R01–R85 · Addenda 99)</strong> and <strong>Notification of Change Codes (C01–C13 · Addenda 98)</strong>.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:12px">
+      <div class="wrap" style="max-width:920px">
+        <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+          <input id="codeSearch" type="search" style="flex:1;min-width:240px;padding:10px 12px;border:1px solid var(--border);border-radius:8px" placeholder="Search code or description (e.g. R01, R10, C01, closed, unauthorized)…" />
+          <button type="button" class="btn sm primary" data-kind="all">All</button>
+          <button type="button" class="btn sm" data-kind="R">Returns (R01–R85)</button>
+          <button type="button" class="btn sm" data-kind="C">NOCs (C01–C13)</button>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom:20px">
+          <table>
+            <thead><tr><th>Code</th><th>Type</th><th>Description</th></tr></thead>
+            <tbody id="codeRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="ach-validator.html">Free Validator</a>
+        <a href="aba-routing-checker.html">Routing Checker</a>
+        <a href="docs.html">Docs</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { RETURN_REASON_CODES } from './core/codes.js';
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const search = document.getElementById('codeSearch');
+    const tbody = document.getElementById('codeRows');
+    let kind = 'all';
+
+    function render() {
+      const q = search.value.trim().toLowerCase();
+      const rows = Object.entries(RETURN_REASON_CODES).filter(([code, desc]) => {
+        if (kind !== 'all' && !code.startsWith(kind)) return false;
+        return !q || code.toLowerCase().includes(q) || desc.toLowerCase().includes(q);
+      });
+      tbody.innerHTML = rows.map(([code, desc]) => {
+        const type = code.startsWith('C') ? 'NOC (Addenda 98)' : 'Return (Addenda 99)';
+        return `<tr><td class="mono"><strong>${esc(code)}</strong></td><td>${type}</td><td>${esc(desc)}</td></tr>`;
+      }).join('') || '<tr><td colspan="3">No matching reason codes.</td></tr>';
+    }
+
+    search.addEventListener('input', render);
+    document.querySelectorAll('[data-kind]').forEach((b) => {
+      b.addEventListener('click', () => {
+        kind = b.dataset.kind;
+        document.querySelectorAll('[data-kind]').forEach((x) => x.classList.toggle('primary', x === b));
+        render();
+      });
+    });
+    render();
+  </script>
+</body>
+</html>

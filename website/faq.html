@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FAQ &amp; ACH Validation Guide — ACH Preflight</title>
+  <meta name="description" content="Answers to common questions about NACHA files, offline ACH validation, ABA routing check digits, prenotes, NOC 98 vs Return 99 codes, and licensing." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span> ACH Preflight</a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a href="security.html">Security</a>
+        <a href="docs.html">Docs</a>
+        <a href="faq.html" class="active">FAQ</a>
+        <a class="btn sm primary" href="pricing.html">Buy License</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <h1>Frequently Asked Questions</h1>
+        <p>Everything you need to know about offline NACHA validation, bank formats, and licensing.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:12px">
+      <div class="wrap faq-list">
+        <details class="card" open>
+          <summary>What is a NACHA / .ach file?</summary>
+          <p>A NACHA file is a fixed-width 94-character-per-line text format used by US banks for direct deposit payroll (PPD), vendor payments (CCD), and customer debits. Each line is a typed record: File Header (1), Batch Header (5), Entry Detail (6), Addenda (7), Batch Control (8), and File Control (9), padded with 9s to a multiple of 10 lines.</p>
+        </details>
+        <details class="card">
+          <summary>Does ACH Preflight upload my ACH files to a server?</summary>
+          <p>No. ACH Preflight runs 100% locally on your Windows desktop. No ACH files, routing numbers, account numbers, or payee records ever leave your machine.</p>
+        </details>
+        <details class="card">
+          <summary>What is the difference between Addenda 98 (NOC) and Addenda 99 (Return)?</summary>
+          <p>Addenda type <strong>98</strong> is a Notification of Change (reason codes <code>C01–C13</code>) telling you to update a recipient's routing, account, or transaction code for future batches. Addenda type <strong>99</strong> is a Return or Dishonored Return (reason codes <code>R01–R85</code>) indicating a payment could not settle.</p>
+        </details>
+        <details class="card">
+          <summary>Can I convert ISO 20022 pain.001.001.03 XML files?</summary>
+          <p>Yes. ACH Preflight Pro supports importing and exporting US ACH <code>pain.001.001.03</code> XML documents for format interoperability with treasury portals.</p>
+        </details>
+        <details class="card">
+          <summary>Does ACH Preflight guarantee my bank will accept a file?</summary>
+          <p>No software can guarantee bank acceptance or verify account ownership/funds offline. ACH Preflight validates NACHA structure, ABA routing check digits, control totals, and common formatting errors so you can catch issues before uploading to your bank.</p>
+        </details>
+        <details class="card">
+          <summary>How does offline license activation work?</summary>
+          <p>After purchasing Basic or Pro, you receive an <code>ACHP-...</code> license key by email. Click <strong>License Key…</strong> in the bottom-left corner of ACH Preflight and paste your key—verification uses an offline Ed25519 signature check with no internet connection required.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="index.html">Home</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="downloads.html">Downloads</a>
+        <a href="security.html">Security</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
