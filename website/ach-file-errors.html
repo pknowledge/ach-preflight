@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ACH File Error Troubleshooter — Common NACHA Errors &amp; Fixes — ACH Preflight</title>
+  <meta name="description" content="Search common NACHA .ach validation errors: record length 94, ABA check digit, entry hash mismatch, 10-line block padding, prenote amount, and non-ASCII characters." />
+  <link rel="canonical" href="https://achpreflight.com/ach-file-errors.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="ach-file-errors.html" class="active">Troubleshooter</a>
+        <a href="ach-file-format.html">Format</a>
+        <a href="csv-to-ach-guide.html">CSV Guide</a>
+        <a href="ach-return-codes.html">Return Codes</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● ACH Learning Center · Error Diagnostics</div>
+        <h1>ACH File Error Troubleshooter</h1>
+        <p>Search any bank rejection or NACHA validation error to find the affected record, root cause, and exact fix.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:16px">
+      <div class="wrap" style="max-width:960px">
+        <div style="margin-bottom:14px">
+          <input id="errSearch" type="search" style="width:100%;padding:11px 14px;border:1px solid var(--border-strong);border-radius:9px" placeholder="Search error (e.g. length, check digit, hash, padding, prenote, trace, ASCII)…" />
+        </div>
+
+        <div class="table-wrap" style="margin-bottom:24px">
+          <table>
+            <thead><tr><th>Error / Symptom</th><th>Record / Pos</th><th>Cause</th><th>How to Fix</th></tr></thead>
+            <tbody id="errRows"></tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <div>
+            <h3>Repair Common Errors in One Click</h3>
+            <p>Test your file in the browser <a href="ach-validator.html" style="color:#93c5fd;text-decoration:underline">ACH Validator</a> or use <strong>ACH Preflight Desktop</strong> Auto-Fix to repair lengths, accents, control totals, and padding automatically.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Desktop App →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="ach-validator.html">Free Validator</a>
+        <a href="nacha-decoder.html">NACHA Decoder</a>
+        <a href="ach-control-totals.html">Control Totals</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const ERRORS = [
+      { sym: 'Record length not 94', pos: 'Any line (1–94)', cause: 'Line is shorter or longer than 94 characters, or trailing spaces were stripped by an editor.', fix: 'Pad or trim each line to exactly 94 characters (Auto-Fix repairs this automatically).' },
+      { sym: 'Routing check digit failed', pos: 'Type 6 · Pos 4–12', cause: '9th digit does not match the ABA Mod-10 checksum of the first 8 digits.', fix: 'Verify the 9-digit routing number using the ABA Routing Checker or 1-click Fix Check Digit in Desktop.' },
+      { sym: 'Entry hash mismatch', pos: 'Type 8/9 · Hash', cause: 'Sum of 8-digit receiving DFI prefixes (Mod 10^10) does not match Batch/File Control.', fix: 'Recalculate using the Control Totals Calculator or Desktop Auto-Fix.' },
+      { sym: 'Batch/File credit or debit mismatch', pos: 'Type 8/9 · Totals', cause: 'Control total does not equal the sum of Type 6 entry amounts in cents.', fix: 'Recalculate control totals after editing or deleting entries.' },
+      { sym: 'File not blocked to multiple of 10', pos: 'EOF · 999...9', cause: 'Total record count is not divisible by 10.', fix: 'Append 94-character lines of all 9s until total lines % 10 === 0.' },
+      { sym: 'Non-ASCII or accented characters', pos: 'Type 5/6 · Name/ID', cause: 'Names contain Ö, Ü, É, ß, or smart quotes outside 7-bit printable ASCII.', fix: 'Transliterate to clean ASCII (e.g. Ö→O, Ü→U, ß→ss). Desktop Auto-Fix does this automatically.' },
+      { sym: 'Non-zero prenote amount', pos: 'Type 6 · Pos 30–39', cause: 'Transaction code 23/28/33/38 (Prenote) has an amount greater than $0.00.', fix: 'Set prenote entry amount to 0000000000 ($0.00).' },
+      { sym: 'Duplicate trace number', pos: 'Type 6 · Pos 80–94', cause: 'Two entries in the file share the same 15-character trace number.', fix: 'Renumber trace sequence numbers ascending uniquely per entry.' },
+      { sym: 'Non-numeric or formatted amount', pos: 'Type 6 · Pos 30–39', cause: 'Amount field contains decimal points, commas, or $ signs.', fix: 'Format as 10 zero-padded digits in cents (e.g. $125.50 → 0000012550).' },
+    ];
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const search = document.getElementById('errSearch');
+    const tbody = document.getElementById('errRows');
+    function render() {
+      const q = search.value.trim().toLowerCase();
+      const rows = ERRORS.filter((e) => !q || e.sym.toLowerCase().includes(q) || e.cause.toLowerCase().includes(q) || e.fix.toLowerCase().includes(q));
+      tbody.innerHTML = rows.map((e) => `<tr><td><strong>${esc(e.sym)}</strong></td><td class="mono">${esc(e.pos)}</td><td>${esc(e.cause)}</td><td>${esc(e.fix)}</td></tr>`).join('') || '<tr><td colspan="4">No matching errors.</td></tr>';
+    }
+    search.addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>

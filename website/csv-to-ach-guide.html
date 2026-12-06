@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CSV to ACH Preparation Guide — Columns &amp; Formatting — ACH Preflight</title>
+  <meta name="description" content="How to format payroll and vendor CSV spreadsheets for NACHA ACH file conversion: required columns, leading zeros on routing numbers, amounts, and common mistakes." />
+  <link rel="canonical" href="https://achpreflight.com/csv-to-ach-guide.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="ach-file-format.html">Format</a>
+        <a href="ach-file-errors.html">Troubleshooter</a>
+        <a href="csv-to-ach-guide.html" class="active">CSV Guide</a>
+        <a href="downloads.html">Downloads</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● ACH Learning Center · Spreadsheet Preparation</div>
+        <h1>CSV to ACH Preparation Guide</h1>
+        <p>Prepare clean payroll or vendor spreadsheets before converting them to 94-character NACHA <code>.ach</code> files.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:16px">
+      <div class="wrap" style="max-width:920px">
+        <h2 style="margin-bottom:12px">1. Recommended CSV Columns</h2>
+        <div class="table-wrap" style="margin-bottom:24px">
+          <table>
+            <thead><tr><th>Column</th><th>Format</th><th>Example</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Name</strong></td><td>Receiver name (auto-trimmed to 22 ASCII chars)</td><td class="mono">JANE DOE</td></tr>
+              <tr><td><strong>Routing</strong></td><td>9-digit US ABA routing (preserve leading zeros!)</td><td class="mono">021000021</td></tr>
+              <tr><td><strong>Account</strong></td><td>Up to 17 characters (no spaces/dashes)</td><td class="mono">000123456789</td></tr>
+              <tr><td><strong>Amount</strong></td><td>Dollars &amp; cents (e.g. <code>2450.75</code> or <code>0.00</code> for prenote)</td><td class="mono">2450.75</td></tr>
+              <tr><td><strong>Type (optional)</strong></td><td><code>credit</code>, <code>debit</code>, <code>savings credit</code>, or code <code>22/27/32/37</code></td><td class="mono">credit</td></tr>
+              <tr><td><strong>ID / Addenda (optional)</strong></td><td>Employee/Invoice ID (15 chars) &amp; remittance note</td><td class="mono">EMP001</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 style="margin-bottom:12px">2. Sample CSV Template</h2>
+        <pre class="mono card" style="background:#0b1221;color:#e2e8f0;overflow-x:auto;margin-bottom:24px">Name,Routing,Account,Amount,Type,ID,Addenda
+JANE DOE,021000021,000123456789,2450.75,credit,EMP0001,
+JOHN SMITH,111000614,9876543210,1983.20,credit,EMP0002,
+GLOBEX SUPPLY CO,026009593,7788990011,1250.00,credit,INV-20931,INV 20931 NET30</pre>
+
+        <div class="grid-2" style="margin-bottom:24px">
+          <div class="card">
+            <h3>Watch Out for Excel Stripping Leading Zeros</h3>
+            <p>East-coast US routing numbers start with <code>0</code> (e.g. <code>021000021</code>). Format the column as Text in Excel — ACH Preflight also left-pads 8-digit numbers or flags invalid check digits automatically.</p>
+          </div>
+          <div class="card">
+            <h3>Accented Characters (Ö, Ü, É, ß)</h3>
+            <p>NACHA files require 7-bit printable ASCII. ACH Preflight automatically transliterates accented names (e.g. <em>Müller → MULLER</em>) during CSV → ACH conversion.</p>
+          </div>
+        </div>
+
+        <div class="callout">
+          <div>
+            <h3>Convert CSV to Validated .ach Offline</h3>
+            <p>Use <strong>ACH Preflight Desktop</strong> (CSV → ACH tab or Guided 3-Step Wizard) to map columns, validate every routing number, and export bank-ready <code>.ach</code> files locally.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Desktop App →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="ach-file-format.html">NACHA File Format</a>
+        <a href="ach-file-errors.html">Error Troubleshooter</a>
+        <a href="aba-routing-checker.html">Routing Checker</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

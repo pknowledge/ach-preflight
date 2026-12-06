@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Offline Desktop ACH Software vs Cloud Portals &amp; Spreadsheets — ACH Preflight</title>
+  <meta name="description" content="Compare offline desktop ACH software (ACH Preflight), cloud ACH portals, bank web portals, and manual Excel spreadsheets for NACHA file creation and validation." />
+  <link rel="canonical" href="https://achpreflight.com/ach-software-comparison.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="ach-software-comparison.html" class="active">Comparison</a>
+        <a href="pricing.html">Pricing</a>
+        <a href="security.html">Security</a>
+        <a href="downloads.html">Downloads</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● Buying Guide · Offline vs Cloud ACH Tools</div>
+        <h1>ACH Software Comparison Guide</h1>
+        <p>How offline desktop ACH software compares against cloud ACH platforms, bank portals, and manual spreadsheets.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:16px">
+      <div class="wrap" style="max-width:980px">
+        <div class="table-wrap" style="margin-bottom:28px">
+          <table>
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th>ACH Preflight (Offline Desktop)</th>
+                <th>Cloud ACH Portals</th>
+                <th>Bank Web Portals</th>
+                <th>Manual Spreadsheets</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Where bank data lives</strong></td><td>100% local on your PC</td><td>Vendor cloud servers</td><td>Your bank's portal</td><td>Local plaintext files</td></tr>
+              <tr><td><strong>94-char NACHA inspection &amp; repair</strong></td><td>Full inspector + Auto-Fix + Raw edit</td><td>Limited / upload-based</td><td>Reject/accept only</td><td>None (error-prone)</td></tr>
+              <tr><td><strong>Encrypted payee storage</strong></td><td>AES-256-GCM (600k PBKDF2)</td><td>Cloud-hosted</td><td>Manual re-entry or templates</td><td>Unencrypted CSV/XLSX</td></tr>
+              <tr><td><strong>Pricing model</strong></td><td>One-time license (Free in Beta)</td><td>Monthly SaaS ($15–$35+/mo)</td><td>Bank treasury fees</td><td>Free, high manual risk</td></tr>
+              <tr><td><strong>Works air-gapped / offline</strong></td><td>Yes (zero network calls)</td><td>No</td><td>No</td><td>Yes</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <div>
+            <h3>Keep Sensitive Payroll &amp; Vendor Data On-Premises</h3>
+            <p>Download <strong>ACH Preflight Desktop</strong> free during Early Bird Beta and validate or create NACHA files without uploading anything to a third-party cloud.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Free Beta →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="ach-file-format.html">NACHA File Format</a>
+        <a href="ach-file-errors.html">Error Troubleshooter</a>
+        <a href="csv-to-ach-guide.html">CSV Guide</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
