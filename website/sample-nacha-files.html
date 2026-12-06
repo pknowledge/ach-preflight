@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sample NACHA (.ach) Test File Library — ACH Preflight</title>
+  <meta name="description" content="Download and copy synthetic NACHA .ach test files: valid payroll (PPD), vendor payment (CCD), broken sample with errors, and NOC (98) / Return (99) examples." />
+  <link rel="canonical" href="https://achpreflight.com/sample-nacha-files.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="ach-file-format.html">File Format</a>
+        <a href="ach-sec-codes.html">SEC Codes</a>
+        <a href="sample-nacha-files.html" class="active">Samples</a>
+        <a href="docs.html">Docs</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● 100% Synthetic Data · Safe for Testing &amp; Training</div>
+        <h1>Sample NACHA (.ach) File Library</h1>
+        <p>Copy or download clean synthetic NACHA test files to test our <a href="ach-validator.html">Free Validator</a>, <a href="nacha-decoder.html">Record Decoder</a>, or <strong>ACH Preflight Desktop</strong>.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:16px">
+      <div class="wrap" style="max-width:960px;display:grid;gap:20px" id="sampleList"></div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight · All sample routing/account values are synthetic test data.</div>
+      <div class="foot-links">
+        <a href="ach-validator.html">Validator</a>
+        <a href="nacha-decoder.html">Decoder</a>
+        <a href="ach-file-format.html">File Format</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const pad = (s, n) => String(s).padEnd(n, ' ').slice(0, n);
+    const n9 = '9'.repeat(94);
+
+    function blockPad(lines) {
+      const out = [...lines];
+      while (out.length % 10 !== 0) out.push(n9);
+      return out.join('\r\n') + '\r\n';
+    }
+
+    const validPayroll = blockPad([
+      '101 021000021 1234567892612071200A094101' + pad('JPMORGAN CHASE', 23) + pad('ACME WIDGETS INC', 23) + pad('', 8),
+      '5220' + pad('ACME WIDGETS INC', 16) + pad('', 20) + pad('1234567890', 10) + 'PPD' + pad('PAYROLL', 10) + '261207261207   1021000020000001',
+      '622021000021' + pad('123456789', 17) + '0000150000' + pad('EMP001', 15) + pad('JANE DOE', 22) + '  0021000020000001',
+      '82200000010002100002000000000000000000150000' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '021000020000001',
+      '9000001000001000000010002100002000000000000000000150000' + pad('', 39),
+    ]);
+
+    const vendorCcd = blockPad([
+      '101 021000021 1234567892612071200A094101' + pad('JPMORGAN CHASE', 23) + pad('ACME WIDGETS INC', 23) + pad('', 8),
+      '5220' + pad('ACME WIDGETS INC', 16) + pad('', 20) + pad('1234567890', 10) + 'CCD' + pad('PURCHASE', 10) + '261207261207   1021000020000001',
+      '622026009593' + pad('7788990011', 17) + '0000125000' + pad('INV-20931', 15) + pad('GLOBEX SUPPLY CO', 22) + '  1021000020000001',
+      '705' + pad('INVOICE 20931 NET30', 80) + '00010000001',
+      '82200000020002600959000000000000000000125000' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '021000020000001',
+      '9000001000001000000020002600959000000000000000000125000' + pad('', 39),
+    ]);
+
+    const brokenSample = [
+      '101 021000021 1234567892612071200A094101' + pad('JPMORGAN CHASE', 23) + pad('ACME WIDGETS INC', 23) + pad('', 8),
+      '5220' + pad('ACME WIDGETS INC', 16) + pad('', 20) + pad('1234567890', 10) + 'PPD' + pad('PAYROLL', 10) + '261207261207   1021000020000001',
+      '622021000029' + pad('123456789', 17) + '0000150000' + pad('EMP001', 15) + pad('JANE DOE', 22) + '  0021000020000001',
+      '82200000010002100002000000000000000000999999' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '021000020000001',
+      '9000001000001000000010002100002000000000000000000150000' + pad('', 39),
+      n9,
+    ].join('\r\n') + '\r\n';
+
+    const returnAndNoc = blockPad([
+      '101 021000021 1234567892612071200A094101' + pad('JPMORGAN CHASE', 23) + pad('ACME WIDGETS INC', 23) + pad('', 8),
+      '5220' + pad('ACME WIDGETS INC', 16) + pad('', 20) + pad('1234567890', 10) + 'COR' + pad('NOC/RET', 10) + '261207261207   1021000020000001',
+      '621021000021' + pad('123456789', 17) + '0000000000' + pad('EMP001', 15) + pad('JANE DOE', 22) + '  1021000020000001',
+      '798' + 'C01' + '021000020000001' + pad('', 6) + '02100002' + pad('9876543210', 44) + '021000020000001',
+      '626021000021' + pad('555666777', 17) + '0000150000' + pad('EMP002', 15) + pad('JOHN SMITH', 22) + '  1021000020000002',
+      '799' + 'R01' + '021000020000002' + pad('', 6) + '02100002' + pad('INSUFFICIENT FUNDS', 44) + '021000020000002',
+      '82200000040004200004000000150000000000000000' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '021000020000001',
+      '9000001000001000000040004200004000000150000000000000000' + pad('', 39),
+    ]);
+
+    const SAMPLES = [
+      { name: 'valid-payroll-ppd.ach', title: '1. Valid Payroll File (PPD)', desc: 'Clean 10-line blocked NACHA file with 1 checking credit ($1,500.00). Passes all checks.', text: validPayroll },
+      { name: 'valid-vendor-ccd.ach', title: '2. Valid Vendor Payment with Addenda (CCD)', desc: 'Corporate payment ($1,250.00) with a Type-05 invoice addenda record.', text: vendorCcd },
+      { name: 'broken-sample.ach', title: '3. Broken Sample (Routing, Control Total & Padding Errors)', desc: 'Deliberately broken file to test error detection and Auto-Fix.', text: brokenSample },
+      { name: 'noc-and-return-sample.ach', title: '4. NOC (Addenda 98 · C01) & Return (Addenda 99 · R01)', desc: 'Demonstrates Addenda 98 (Notification of Change) and Addenda 99 (Return).', text: returnAndNoc },
+    ];
+
+    const list = document.getElementById('sampleList');
+    list.innerHTML = SAMPLES.map((s, idx) => `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
+          <div><h3 style="margin:0">${s.title}</h3><p style="margin:4px 0 0">${s.desc}</p></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn sm" data-copy="${idx}">Copy Text</button>
+            <button type="button" class="btn sm primary" data-dl="${idx}">Download .ach</button>
+          </div>
+        </div>
+        <pre class="mono" style="background:#0b1221;color:#e2e8f0;padding:12px 14px;border-radius:8px;overflow-x:auto;margin:0;font-size:12px">${s.text.trimEnd()}</pre>
+      </div>
+    `).join('');
+
+    list.addEventListener('click', async (ev) => {
+      const cp = ev.target.closest('[data-copy]');
+      if (cp) {
+        const s = SAMPLES[Number(cp.dataset.copy)];
+        await navigator.clipboard.writeText(s.text);
+        cp.textContent = 'Copied ✓';
+        setTimeout(() => { cp.textContent = 'Copy Text'; }, 1500);
+        return;
+      }
+      const dl = ev.target.closest('[data-dl]');
+      if (dl) {
+        const s = SAMPLES[Number(dl.dataset.dl)];
+        const blob = new Blob([s.text], { type: 'text/plain' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = s.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+    });
+  </script>
+</body>
+</html>

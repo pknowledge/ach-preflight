@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NACHA File Format Explained — 94-Character Layout Guide — ACH Preflight</title>
+  <meta name="description" content="Complete 94-character NACHA (.ach) file format guide: Record Types 1, 5, 6, 7, 8, and 9, exact byte positions, 10-line blocking, and Entry Hash calculation." />
+  <link rel="canonical" href="https://achpreflight.com/ach-file-format.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="nacha-decoder.html">Decoder</a>
+        <a href="ach-sec-codes.html">SEC Codes</a>
+        <a href="sample-nacha-files.html">Samples</a>
+        <a href="docs.html">Docs</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:28px">
+      <div class="wrap">
+        <div class="pill">● ACH Learning Center · NACHA Specification Reference</div>
+        <h1>NACHA File Format (94-Character Layout)</h1>
+        <p>Every standard US <code>.ach</code> file is made of fixed-width 94-character ASCII lines organized into six record types and padded to a multiple of 10 lines.</p>
+        <div class="cta-row">
+          <a class="btn accent" href="nacha-decoder.html">Open Interactive Record Decoder</a>
+          <a class="btn" href="sample-nacha-files.html">Download Sample .ach Files</a>
+        </div>
+      </div>
+    </section>
+
+    <section style="padding-top:24px">
+      <div class="wrap" style="max-width:940px">
+        <h2 style="margin-bottom:14px">1. The 6 NACHA Record Types</h2>
+        <div class="table-wrap" style="margin-bottom:28px">
+          <table>
+            <thead><tr><th>Code</th><th>Record Name</th><th>Role in File</th></tr></thead>
+            <tbody>
+              <tr><td class="mono"><strong>1</strong></td><td>File Header</td><td>Identifies the sending company/bank, destination routing, creation date/time, and <code>094</code> record size.</td></tr>
+              <tr><td class="mono"><strong>5</strong></td><td>Batch Header</td><td>Groups payments by company, SEC code (<code>PPD</code>, <code>CCD</code>, etc.), entry description, and effective date.</td></tr>
+              <tr><td class="mono"><strong>6</strong></td><td>Entry Detail</td><td>Individual payment or debit: transaction code, 9-digit routing, account number, 10-digit cents, receiver name, and trace #.</td></tr>
+              <tr><td class="mono"><strong>7</strong></td><td>Addenda (Optional)</td><td>Extra remittance text (<code>05</code>), Notification of Change (<code>98</code>), or Return Reason detail (<code>99</code>).</td></tr>
+              <tr><td class="mono"><strong>8</strong></td><td>Batch Control</td><td>Summarizes entry/addenda count, 10-digit Entry Hash (Mod 10<sup>10</sup>), total debits, and total credits for the batch.</td></tr>
+              <tr><td class="mono"><strong>9</strong></td><td>File Control</td><td>Totals across all batches plus block count; followed by <code>999...9</code> lines so total lines are a multiple of 10.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 style="margin-bottom:14px">2. Entry Detail (Record Type 6) — Byte Positions</h2>
+        <div class="table-wrap" style="margin-bottom:28px">
+          <table>
+            <thead><tr><th>Pos (1-based)</th><th>Len</th><th>Field</th><th>Format / Notes</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">1–1</td><td class="mono">1</td><td>Record Type Code</td><td>Always <code>6</code></td></tr>
+              <tr><td class="mono">2–3</td><td class="mono">2</td><td>Transaction Code</td><td><code>22</code> Checking Credit, <code>27</code> Checking Debit, <code>32</code> Savings Credit, <code>23/33</code> Prenote</td></tr>
+              <tr><td class="mono">4–11</td><td class="mono">8</td><td>Receiving DFI ID</td><td>First 8 digits of the recipient's 9-digit ABA routing number</td></tr>
+              <tr><td class="mono">12–12</td><td class="mono">1</td><td>Check Digit</td><td>9th digit of ABA routing number (<a href="aba-routing-checker.html">verify with Routing Checker</a>)</td></tr>
+              <tr><td class="mono">13–29</td><td class="mono">17</td><td>DFI Account Number</td><td>Left-aligned, space-padded</td></tr>
+              <tr><td class="mono">30–39</td><td class="mono">10</td><td>Amount</td><td>Right-aligned, zero-padded in cents (e.g. <code>0000150000</code> = $1,500.00)</td></tr>
+              <tr><td class="mono">40–54</td><td class="mono">15</td><td>Individual ID Number</td><td>Employee ID, vendor ID, or invoice reference</td></tr>
+              <tr><td class="mono">55–76</td><td class="mono">22</td><td>Receiver Name</td><td>Printable 7-bit ASCII, left-aligned, space-padded</td></tr>
+              <tr><td class="mono">77–78</td><td class="mono">2</td><td>Discretionary Data</td><td>Optional bank-specific or blank</td></tr>
+              <tr><td class="mono">79–79</td><td class="mono">1</td><td>Addenda Indicator</td><td><code>0</code> (no addenda) or <code>1</code> (followed by Type 7 record)</td></tr>
+              <tr><td class="mono">80–94</td><td class="mono">15</td><td>Trace Number</td><td>8-digit ODFI routing prefix + 7-digit ascending sequence</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <div>
+            <h3>Validate &amp; Auto-Fix Your Own NACHA Files Locally</h3>
+            <p>Test any <code>.ach</code> file in our browser <a href="ach-validator.html" style="color:#93c5fd;text-decoration:underline">ACH Validator</a> or download <strong>ACH Preflight Desktop</strong> for 1-click Auto-Fix and encrypted Payee Vault storage.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Desktop App →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight · Reference: <a href="https://achdevguide.nacha.org/ach-file-details" target="_blank" rel="noopener">NACHA ACH Developer Guide</a></div>
+      <div class="foot-links">
+        <a href="ach-sec-codes.html">SEC Codes</a>
+        <a href="sample-nacha-files.html">Sample Files</a>
+        <a href="ach-control-totals.html">Control Totals</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

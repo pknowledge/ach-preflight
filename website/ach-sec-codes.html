@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ACH SEC Codes Guide (PPD, CCD, WEB, TEL, CTX, IAT) — ACH Preflight</title>
+  <meta name="description" content="Complete Standard Entry Class (SEC) codes reference for US ACH files: when to use PPD, CCD, WEB, TEL, CTX, IAT, and COR." />
+  <link rel="canonical" href="https://achpreflight.com/ach-sec-codes.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="index.html"><span class="brand-badge">✓</span><span>ACH Preflight</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="ach-validator.html">Validator</a>
+        <a href="ach-file-format.html">File Format</a>
+        <a href="ach-sec-codes.html" class="active">SEC Codes</a>
+        <a href="sample-nacha-files.html">Samples</a>
+        <a href="ach-return-codes.html">Return Codes</a>
+        <a class="btn sm primary" href="downloads.html">Get Desktop App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-bottom:24px">
+      <div class="wrap">
+        <div class="pill">● ACH Learning Center · Standard Entry Class Reference</div>
+        <h1>ACH SEC Codes Guide</h1>
+        <p>Every Batch Header (Record <code>5</code>, positions <code>51–53</code>) specifies a 3-letter Standard Entry Class (SEC) code defining authorization rules and supported record types.</p>
+      </div>
+    </section>
+
+    <section style="padding-top:16px">
+      <div class="wrap" style="max-width:940px">
+        <div class="grid-3" style="margin-bottom:24px">
+          <div class="card"><h3>PPD — Consumer / Payroll</h3><p>Direct deposit payroll and preauthorized consumer bill payments.</p></div>
+          <div class="card"><h3>CCD — Business / Vendor</h3><p>Corporate-to-corporate vendor payments, B2B settlements, and cash concentration.</p></div>
+          <div class="card"><h3>WEB / TEL / CTX</h3><p><code>WEB</code> for online/mobile authorizations, <code>TEL</code> for phone debits, <code>CTX</code> for multi-addenda B2B EDI.</p></div>
+        </div>
+
+        <div style="margin-bottom:14px">
+          <input id="secSearch" type="search" style="width:100%;padding:11px 14px;border:1px solid var(--border-strong);border-radius:9px" placeholder="Search SEC code (e.g. PPD, CCD, WEB, IAT, COR)…" />
+        </div>
+
+        <div class="table-wrap" style="margin-bottom:24px">
+          <table>
+            <thead><tr><th>SEC</th><th>Description</th><th>Rules / Notes</th></tr></thead>
+            <tbody id="secRows"></tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <div>
+            <h3>Generate Valid PPD &amp; CCD Batches Offline</h3>
+            <p>Use <strong>ACH Preflight Desktop</strong> to switch between Payroll (<code>PPD</code>), Vendor (<code>CCD</code>), and Collection presets with built-in validation.</p>
+          </div>
+          <a class="btn primary" href="downloads.html">Download Desktop App →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot-inner">
+      <div>© 2026 ACH Preflight</div>
+      <div class="foot-links">
+        <a href="ach-file-format.html">NACHA File Format</a>
+        <a href="ach-return-codes.html">Return &amp; NOC Codes</a>
+        <a href="ach-validator.html">Free Validator</a>
+        <a href="legal.html">Privacy &amp; EULA</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { SEC_CODES, SINGLE_ADDENDA_SEC, DEBIT_ONLY_SEC } from './core/codes.js';
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const search = document.getElementById('secSearch');
+    const tbody = document.getElementById('secRows');
+
+    function render() {
+      const q = search.value.trim().toLowerCase();
+      const rows = Object.entries(SEC_CODES).filter(([code, desc]) =>
+        !q || code.toLowerCase().includes(q) || desc.toLowerCase().includes(q)
+      );
+      tbody.innerHTML = rows.map(([code, desc]) => {
+        const notes = [];
+        if (DEBIT_ONLY_SEC.has(code)) notes.push('Debit entries only');
+        if (SINGLE_ADDENDA_SEC.has(code)) notes.push('Max 1 Type-05 addenda/entry');
+        if (code === 'COR') notes.push('NOC / Refused NOC');
+        if (code === 'CTX') notes.push('Up to 9,999 Type-05 addenda');
+        return `<tr><td class="mono"><strong>${esc(code)}</strong></td><td>${esc(desc)}</td><td>${esc(notes.join(' · ') || 'Standard rules')}</td></tr>`;
+      }).join('') || '<tr><td colspan="3">No matching SEC codes.</td></tr>';
+    }
+    search.addEventListener('input', render);
+    render();
+  </script>
+</body>
+</html>
