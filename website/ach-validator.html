@@ -85,18 +85,23 @@
 
     const pad = (s, n) => String(s).padEnd(n, ' ').slice(0, n);
     function sampleAch() {
-      const l1 = pad('101 021000021 12345678902612061200A094101JPMORGAN CHASE         ACME WIDGETS INC', 94);
-      const l5 = pad('5220ACME WIDGETS INC                    1234567890PPDPAYROLL   261207261207   1021000020000001', 94);
-      const l6 = pad('622021000021123456789        0000150000EMP001         JANE DOE              0021000020000001', 94);
-      const l8 = pad('82200000010002100002000000000000000001500001234567890                         021000020000001', 94);
-      const l9 = pad('9000001000001000000010002100002000000000000000000150000', 94);
+      const l1 = '101' + ' 021000021' + ' 123456789' + '261207' + '1200' + 'A' + '094' + '10' + '1' + pad('JPMORGAN CHASE', 23) + pad('ACME WIDGETS INC', 23) + pad('', 8);
+      const l5 = '5' + '220' + pad('ACME WIDGETS INC', 16) + pad('', 20) + pad('1234567890', 10) + 'PPD' + pad('PAYROLL', 10) + '261207' + '261207' + '   ' + '1' + '02100002' + '0000001';
+      const l6 = '6' + '22' + '02100002' + '1' + pad('123456789', 17) + '0000150000' + pad('EMP001', 15) + pad('JANE DOE', 22) + '  ' + '0' + '02100002' + '0000001';
+      const l8 = '8' + '220' + '000001' + '0002100002' + '000000000000' + '000000150000' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '02100002' + '0000001';
+      const l9 = '9' + '000001' + '000001' + '00000001' + '0002100002' + '000000000000' + '000000150000' + pad('', 39);
       const n9 = '9'.repeat(94);
       return [l1, l5, l6, l8, l9, n9, n9, n9, n9, n9].join('\r\n') + '\r\n';
     }
 
     function runValidation() {
       const text = inp.value;
-      if (!text.trim()) return;
+      if (!text.trim()) {
+        out.hidden = true;
+        sum.innerHTML = '';
+        issEl.innerHTML = '';
+        return;
+      }
       const r = analyzeAch(text);
       const s = r.summary;
       out.hidden = false;
