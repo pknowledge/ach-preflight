@@ -1,11 +1,27 @@
 import { analyzeAch, abaCheckDigit, formatMoney, maskAccount, entriesToCsv, issuesToCsv, isValidRouting } from './core/ach.js';
-import { autoFixAch, parseCsv, csvToAch, mergeAchFiles, reverseAchFile, updateAchEntry, addAchEntry, updateAchRawLine, deleteAchEntry, buildPrenoteBatch, pain001ToAch, achToPain001, BANK_PRESETS, SAMPLE_CSV } from './core/ach-tools.js';
+import { autoFixAch, parseCsv, csvToAch, mergeAchFiles, reverseAchFile, checkReversalEligibility, assessBatchRisk, reconcileAchFiles, updateAchEntry, addAchEntry, updateAchRawLine, deleteAchEntry, buildPrenoteBatch, pain001ToAch, achToPain001, extractReturnsAndNocs, exceptionsToCsv, buildReturnOrNocFile, BANK_PRESETS, SAMPLE_CSV } from './core/ach-tools.js';
+import { parseFedAchDir, lookupAbaDirectory, validateBankAccount } from './core/fedach.js';
+import { appendAuditEvent, verifyAuditChain, auditToCsv } from './core/audit.js';
 import { encryptVault, decryptVault, DEMO_PAYEES, DEMO_ORIGINATORS } from './core/vault.js';
 import { verifyLicenseKey, getTierEntitlements } from './core/license.js';
 import { layoutForLine, extract, RECORD_NAMES } from './core/layouts.js';
 import { TRANSACTION_CODES, SERVICE_CLASS_CODES, SEC_CODES, RETURN_REASON_CODES } from './core/codes.js';
 
 const $ = (sel) => /** @type {HTMLElement} */ (document.querySelector(sel));
+
+// ---------- single navigation router ----------
+// Every top-level screen is registered here. showView() hides all others,
+// so adding a screen can never leave two screens visible at once.
+const VIEW_IDS = ['empty', 'results', 'csvGen', 'payeeVault', 'createWizard', 'returnsView', 'auditView', 'authView', 'templatesView'];
+let currentView = 'empty';
+function showView(name) {
+  if (!VIEW_IDS.includes(name)) throw new Error(`Unknown view: ${name}`);
+  for (const id of VIEW_IDS) {
+    const el = document.getElementById(id);
+    if (el) el.hidden = id !== name;
+  }
+  currentView = name;
+}
 const ROW_H = 22;
 const MAX_ENTRY_ROWS = 250;
 const tauri = /** @type {any} */ (window).__TAURI__;
@@ -55,6 +71,14 @@ function updateStatusBar() {
     : hasStoredVault() ? 'Vault: Locked' : 'Vault: Not created';
 }
 
+// ---------- unsaved-changes tracking ----------
+// savedText = the text as last loaded fresh or saved as .ach. Undoing back to it clears the dirty flag.
+let savedText = '';
+// leaveAckText = the edited text the user already chose to leave without saving (don't nag again until it changes).
+let leaveAckText = /** @type {string|null} */ (null);
+const isDirty = () => Boolean(state.rawText) && state.rawText !== savedText;
+const needsLeavePrompt = () => isDirty() && leaveAckText !== state.rawText;
+
 function pushUndo() {
   if (!state.rawText) return;
   state.undoStack.push({ name: state.fileName, text: state.rawText });
@@ -73,10 +97,17 @@ function performUndo() {
 function loadText(name, text, keepUndo = false) {
   if (!keepUndo) {
     state.undoStack = [];
+    savedText = text;
+    leaveAckText = null;
     /** @type {HTMLButtonElement} */ ($('#undoBtn')).disabled = true;
   }
   const t0 = performance.now();
   const result = analyzeAch(text, { today: new Date() });
+  const risk = assessBatchRisk(text, vaultState.unlocked ? vaultState.payees : []);
+  for (const ind of risk.indicators) {
+    result.issues.push({ severity: ind.severity, code: ind.code, message: ind.message, line: ind.line, field: null });
+    result.summary.warnings++;
+  }
   state.fileName = name;
   state.rawText = text;
   state.result = result;
@@ -99,20 +130,19 @@ function loadText(name, text, keepUndo = false) {
   }
 
   $('#fileName').textContent = `${name} · ${plural(result.lineCount, 'record')} · checked in ${Math.max(1, Math.round(performance.now() - t0))} ms`;
-  $('#empty').hidden = true;
-  $('#csvGen').hidden = true;
-  $('#payeeVault').hidden = true;
-  $('#createWizard').hidden = true;
-  $('#results').hidden = false;
+  showView('results');
   /** @type {HTMLButtonElement} */ ($('#navInspector')).disabled = false;
   /** @type {HTMLButtonElement} */ ($('#reverseBtn')).disabled = false;
   /** @type {HTMLButtonElement} */ ($('#quickCsvBtn')).disabled = false;
   /** @type {HTMLButtonElement} */ ($('#editAsProjectBtn')).disabled = false;
+  /** @type {HTMLButtonElement} */ ($('#approveBatchBtn')).disabled = false;
   setActiveNav('results');
   $('main').scrollTop = 0;
   /** @type {HTMLButtonElement} */ ($('#exportBtn')).disabled = false;
   render();
   switchTab(result.summary.errors || result.summary.warnings ? 'issues' : 'entries');
+  recordFileHistory(name, text, result);
+  logAudit('VALIDATE', name, `${result.summary.entries} entries, ${result.summary.errors} errors, ${result.summary.warnings} warnings`);
 }
 
 async function readFile(file) {
@@ -176,6 +206,7 @@ function renderStatus() {
       pushUndo();
       const outName = state.fileName.replace(/(\.[^.]+)?$/, '-fixed.ach');
       loadText(outName, fixed.text, true);
+      logAudit('AUTO_FIX', outName, fixed.fixes.join('; '));
       toast(`Fixed: ${fixed.fixes.join(' · ')}`);
     });
   }
@@ -457,10 +488,11 @@ function switchTab(name) {
 async function saveText(defaultName, contents, filterName, ext) {
   if (tauri?.dialog?.save && tauri?.core?.invoke) {
     const path = await tauri.dialog.save({ defaultPath: defaultName, filters: [{ name: filterName, extensions: [ext] }] });
-    if (!path) return;
+    if (!path) return false;
     await tauri.core.invoke('save_text_file', { path, contents });
+    if (ext === 'ach' && contents === state.rawText) savedText = contents;
     toast(`Saved ${path}`);
-    return;
+    return true;
   }
   const blob = new Blob([contents], { type: 'text/plain' });
   const a = document.createElement('a');
@@ -468,6 +500,8 @@ async function saveText(defaultName, contents, filterName, ext) {
   a.download = defaultName;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  if (ext === 'ach' && contents === state.rawText) savedText = contents;
+  return true;
 }
 
 const baseName = () => state.fileName.replace(/\.[^.]+$/, '') || 'ach-file';
@@ -501,7 +535,7 @@ table{border-collapse:collapse;width:100%;margin:8px 0 20px}th,td{border-bottom:
 <h2 style="font-size:15px">Batches</h2><table><tr><th>#</th><th>Company</th><th>SEC</th><th>Description</th><th>Effective</th><th class="n">Entries</th><th class="n">Credits</th><th class="n">Debits</th></tr>${batchRows}</table>
 <h2 style="font-size:15px">Issues (${r.issues.length})</h2>${r.issues.length ? `<table><tr><th>Severity</th><th>Line</th><th>Field</th><th>Message</th></tr>${issueRows}</table>` : '<p>No issues found.</p>'}
 <div class="sign"><div>Prepared by / date</div><div>Approved by / date</div></div>
-<div class="foot">Generated offline by ACH Preflight. This report checks file format and internal consistency only; it does not verify account ownership, available funds, or your bank's specific requirements.</div>
+<div class="foot">Generated offline by <a href="https://achpreflight.com/?utm_source=report&amp;utm_medium=report_footer&amp;utm_campaign=report_referral">ACH Preflight</a>. This report checks file format and internal consistency only; it does not verify account ownership, available funds, or your bank's specific requirements.</div>
 </body></html>`;
 }
 
@@ -512,6 +546,7 @@ async function doExport(kind) {
   if (kind === 'entries') await saveText(`${baseName()}-entries.csv`, entriesToCsv(state.result, { maskAccounts: state.mask }), 'CSV', 'csv');
   if (kind === 'issues') await saveText(`${baseName()}-issues.csv`, issuesToCsv(state.result), 'CSV', 'csv');
   if (kind === 'report') await saveText(`${baseName()}-preflight-report.html`, buildReport(), 'HTML report', 'html');
+  if (kind === 'remittance') openRemittanceModal();
   if (kind === 'print') {
     const prev = document.querySelector('.tabs button.active')?.getAttribute('data-tab') || 'issues';
     window.print();
@@ -686,11 +721,7 @@ function initCsvGen() {
 }
 
 function openCsvGen() {
-  $('#empty').hidden = true;
-  $('#results').hidden = true;
-  $('#payeeVault').hidden = true;
-  $('#createWizard').hidden = true;
-  $('#csvGen').hidden = false;
+  showView('csvGen');
   setActiveNav('csv');
   $('#fileName').textContent = 'CSV → ACH Converter';
   $('main').scrollTop = 0;
@@ -741,6 +772,7 @@ function loadCsvText(name, text) {
     sel.addEventListener('change', refreshCsvPreview);
   });
   refreshCsvPreview();
+  /** @type {HTMLButtonElement} */ ($('#csvSaveTemplateBtn')).disabled = false;
 }
 
 function refreshCsvPreview() {
@@ -863,11 +895,7 @@ function renderOriginatorSelect() {
 }
 
 function openVaultView() {
-  $('#empty').hidden = true;
-  $('#results').hidden = true;
-  $('#csvGen').hidden = true;
-  $('#createWizard').hidden = true;
-  $('#payeeVault').hidden = false;
+  showView('payeeVault');
   setActiveNav('payees');
   $('#fileName').textContent = 'Encrypted Payee Address Book';
   $('main').scrollTop = 0;
@@ -885,8 +913,14 @@ function renderVaultScreen() {
   $('#vaultLockErr').innerHTML = '';
   updateStatusBar();
   if (!vaultState.unlocked) {
-    $('#vaultLockTitle').textContent = exists ? 'Unlock Encrypted Payee Vault' : 'Create Encrypted Payee Vault';
+    $('#vaultLockTitle').textContent = exists ? 'Unlock Your Saved Payee Vault' : 'Step 1: Set a Vault Passphrase';
+    $('#vaultLockDesc').textContent = exists
+      ? 'A Payee Vault is already saved on this PC. Enter the passphrase you created earlier to view or edit your payees.'
+      : 'No Payee Vault exists yet. Choose any passphrase (at least 12 characters) to encrypt and save your payees locally.';
+    const passEl = /** @type {HTMLInputElement} */ ($('#vaultPassInput'));
+    passEl.placeholder = exists ? 'Enter your saved passphrase' : 'Choose a passphrase (12+ characters)';
     $('#vaultUnlockBtn').textContent = exists ? 'Unlock Vault' : 'Create & Unlock';
+    updateVaultPassHint();
     $('#vaultDemoWrap').hidden = exists;
     $('#vaultResetWrap').hidden = !exists;
     return;
@@ -987,13 +1021,10 @@ function updateVaultBatchSummary() {
 }
 
 function goHome() {
-  $('#results').hidden = true;
-  $('#csvGen').hidden = true;
-  $('#payeeVault').hidden = true;
-  $('#createWizard').hidden = true;
-  $('#empty').hidden = false;
+  showView('empty');
   setActiveNav('home');
   $('#fileName').textContent = state.result ? `${state.fileName} (loaded)` : 'Dashboard · Ready';
+  renderDashKpis();
   $('main').scrollTop = 0;
 }
 
@@ -1001,11 +1032,7 @@ $('#homeBtn').addEventListener('click', goHome);
 $('#navHome').addEventListener('click', goHome);
 $('#navInspector').addEventListener('click', () => {
   if (!state.result) return;
-  $('#empty').hidden = true;
-  $('#csvGen').hidden = true;
-  $('#payeeVault').hidden = true;
-  $('#createWizard').hidden = true;
-  $('#results').hidden = false;
+  showView('results');
   setActiveNav('results');
   $('#fileName').textContent = `${state.fileName} · ${plural(state.result.lineCount, 'record')}`;
   if (!$('#tab-raw').hidden) requestAnimationFrame(drawRawRows);
@@ -1028,10 +1055,16 @@ $('#mergeInput').addEventListener('change', async (ev) => {
 
 $('#reverseBtn').addEventListener('click', () => {
   if (!state.rawText) return;
+  const check = checkReversalEligibility(state.rawText, { reason: 'DUPLICATE_ENTRY' });
+  const msg = check.eligible
+    ? `Create a REVERSAL batch (${check.entryCount} entries)?\n\nNACHA rules require a permitted reason (e.g. duplicate/incorrect entry) and transmittal within 5 banking days of settlement.`
+    : `Reversal Eligibility Warning:\n• ${check.warnings.join('\n• ')}\n\nProceed with creating REVERSAL batch anyway?`;
+  if (!confirm(msg)) return;
   pushUndo();
-  const rev = reverseAchFile(state.rawText);
+  const rev = reverseAchFile(state.rawText, { reason: 'DUPLICATE_ENTRY' });
   const outName = state.fileName.replace(/(\.[^.]+)?$/, '-reversal.ach');
   loadText(outName, rev.text, true);
+  logAudit('CREATE_REVERSAL', outName, `Created reversal (${rev.flippedCount} entries flipped, maxBankingDays=${check.maxBankingDays})`);
   toast(`Created REVERSAL batch (${rev.flippedCount} entries flipped)`);
 });
 
@@ -1265,6 +1298,38 @@ refreshLicenseStatus();
 $('#payeesBtn2').addEventListener('click', openVaultView);
 $('#vaultCloseBtn').addEventListener('click', closeVaultView);
 
+function updateVaultPassHint() {
+  const hintEl = $('#vaultPassHint');
+  if (!hintEl) return;
+  const pass = /** @type {HTMLInputElement} */ ($('#vaultPassInput')).value;
+  if (hasStoredVault()) {
+    hintEl.textContent = 'Tip: Press Enter to unlock, or click Show to check for typos.';
+    hintEl.style.color = '';
+  } else if (pass.length >= 12) {
+    hintEl.textContent = `✓ ${pass.length} / 12 characters — ready!`;
+    hintEl.style.color = 'var(--ok, #16a34a)';
+  } else {
+    hintEl.textContent = `${pass.length} / 12 characters required (keep it safe — it cannot be recovered).`;
+    hintEl.style.color = '';
+  }
+}
+
+$('#vaultPassInput').addEventListener('input', updateVaultPassHint);
+$('#vaultPassInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('#vaultUnlockBtn').click();
+  }
+});
+
+$('#vaultPassToggleBtn').addEventListener('click', () => {
+  const input = /** @type {HTMLInputElement} */ ($('#vaultPassInput'));
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  $('#vaultPassToggleBtn').textContent = show ? 'Hide' : 'Show';
+  input.focus();
+});
+
 $('#vaultUnlockBtn').addEventListener('click', async () => {
   const pass = /** @type {HTMLInputElement} */ ($('#vaultPassInput')).value;
   $('#vaultLockErr').innerHTML = '';
@@ -1293,7 +1358,10 @@ $('#vaultUnlockBtn').addEventListener('click', async () => {
       await saveVaultToStorage();
       await loadWizardDraft();
     }
-    /** @type {HTMLInputElement} */ ($('#vaultPassInput')).value = '';
+    const passInput = /** @type {HTMLInputElement} */ ($('#vaultPassInput'));
+    passInput.value = '';
+    passInput.type = 'password';
+    $('#vaultPassToggleBtn').textContent = 'Show';
     renderVaultScreen();
   } catch (err) {
     $('#vaultLockErr').innerHTML = `<div class="err">${esc(/** @type {Error} */ (err).message)}</div>`;
@@ -2074,11 +2142,7 @@ function initWizard() {
 initWizard();
 
 function openWizard(step = 1) {
-  $('#empty').hidden = true;
-  $('#results').hidden = true;
-  $('#csvGen').hidden = true;
-  $('#payeeVault').hidden = true;
-  $('#createWizard').hidden = false;
+  showView('createWizard');
   setActiveNav('create');
   $('#fileName').textContent = `${wizardFileName()} · Guided Wizard`;
   setWizardStep(step);
@@ -2429,11 +2493,51 @@ $('#projectsList').addEventListener('click', (ev) => {
 });
 
 window.addEventListener('beforeunload', (e) => {
-  if (state.undoStack.length > 0) {
+  if (isDirty()) {
     e.preventDefault();
     e.returnValue = '';
   }
 });
+
+// ---------- unsaved-changes guard for in-app navigation ----------
+// Capture-phase listener: runs before the button's own handler and can stop it.
+let bypassLeaveGuard = false;
+function askLeave() {
+  return new Promise((resolve) => {
+    const modal = $('#leaveModal');
+    const done = (/** @type {'save'|'discard'|'cancel'} */ v) => {
+      modal.hidden = true;
+      $('#leaveSaveBtn').onclick = $('#leaveDiscardBtn').onclick = $('#leaveCancelBtn').onclick = null;
+      resolve(v);
+    };
+    $('#leaveDesc').textContent = `"${state.fileName}" was edited and has not been saved as an .ach file. Leaving without saving keeps the edits in memory only until you open another file or close the app (Undo still works).`;
+    $('#leaveSaveBtn').onclick = () => done('save');
+    $('#leaveDiscardBtn').onclick = () => done('discard');
+    $('#leaveCancelBtn').onclick = () => done('cancel');
+    modal.hidden = false;
+  });
+}
+const LEAVE_ANY_VIEW = '#openBtn, #homeOpenAchBtn, [data-sample]'; // these REPLACE the open file
+const LEAVE_FROM_RESULTS = '.nav-item:not(#navInspector), #homeBtn'; // these just navigate away
+document.addEventListener('click', async (ev) => {
+  if (bypassLeaveGuard) return;
+  const target = /** @type {HTMLElement} */ (ev.target)?.closest?.(`${LEAVE_ANY_VIEW}, ${LEAVE_FROM_RESULTS}`);
+  if (!target || !needsLeavePrompt()) return;
+  const replaces = target.matches(LEAVE_ANY_VIEW);
+  if (!replaces && currentView !== 'results') return;
+  ev.stopImmediatePropagation();
+  ev.preventDefault();
+  const choice = await askLeave();
+  if (choice === 'cancel') return;
+  if (choice === 'save') {
+    const ok = await saveText(`${baseName()}.ach`, state.rawText, 'ACH file', 'ach');
+    if (!ok) return; // user cancelled the save dialog: stay
+  } else {
+    leaveAckText = state.rawText;
+  }
+  bypassLeaveGuard = true;
+  try { target.click(); } finally { bypassLeaveGuard = false; }
+}, true);
 
 $('#wPrenoteBtn').addEventListener('click', () => {
   if (!wizState.recipients.length) return;
@@ -2445,11 +2549,799 @@ $('#wPrenoteBtn').addEventListener('click', () => {
   toast(`Generated $0.00 Prenote test file (${res.entryCount} accounts)`);
 });
 
-// dev helper: ?sample=broken-payroll.ach&tab=raw (used for screenshots)
+// ---------- Returns & NOC Resolution Manager ----------
+const RETURNS_KEY = 'ach_preflight_returns_v1';
+const returnsState = { items: /** @type {any[]} */ ([]) };
+
+function loadReturnsStore() {
+  try {
+    const raw = localStorage.getItem(RETURNS_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) returnsState.items = parsed;
+  } catch { /* ignore */ }
+}
+
+function saveReturnsStore() {
+  try {
+    const safe = returnsState.items.map((x) => ({ ...x, account: vaultState.unlocked ? x.account : '' }));
+    localStorage.setItem(RETURNS_KEY, JSON.stringify(safe));
+  } catch { /* ignore */ }
+}
+
+function openReturnsView() {
+  showView('returnsView');
+  setActiveNav('returns');
+  $('#fileName').textContent = 'Returns & NOC Resolution Manager';
+  $('main').scrollTop = 0;
+  renderReturnsView();
+}
+
+function renderReturnsView() {
+  const q = /** @type {HTMLInputElement} */ ($('#retSearch')).value.trim().toLowerCase();
+  const stFilter = /** @type {HTMLSelectElement} */ ($('#retStatusFilter')).value;
+  const all = returnsState.items;
+  const openCount = all.filter((x) => x.status === 'Open' || x.status === 'In Review').length;
+  const nocCount = all.filter((x) => x.kind === 'NOC').length;
+  const retCount = all.filter((x) => x.kind === 'Return').length;
+  const resCount = all.filter((x) => x.status === 'Resolved' || x.status === 'Vault Updated').length;
+
+  $('#retCards').innerHTML = [
+    ['Open / In Review', String(openCount), 'Require human review'],
+    ['NOCs (Addenda 98)', String(nocCount), 'Update within 6 banking days'],
+    ['Returns (Addenda 99)', String(retCount), 'Unsettled or disputed'],
+    ['Resolved / Updated', String(resCount), 'Audit log recorded'],
+  ].map(([k, v, sub]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="sub">${sub}</div></div>`).join('');
+
+  /** @type {HTMLButtonElement} */ ($('#retExportBtn')).disabled = all.length === 0;
+  const filtered = all.filter((x) => {
+    if (stFilter !== 'all' && x.status !== stFilter) return false;
+    if (!q) return true;
+    return `${x.reasonCode} ${x.reasonText} ${x.receiverName} ${x.traceNumber} ${x.status} ${x.matchedPayeeName}`.toLowerCase().includes(q);
+  });
+
+  if (!filtered.length) {
+    $('#retTableWrap').innerHTML = `<div class="muted" style="padding:18px">${all.length ? 'No matching Return or NOC records.' : 'No Return or NOC files imported yet. Click "Import Return / NOC .ach…" or "Load Sample Return/NOC" to begin.'}</div>`;
+    return;
+  }
+
+  $('#retTableWrap').innerHTML = `<table class="grid-table">
+    <thead><tr><th>Type / Code</th><th>Reason &amp; Suggested Action</th><th>Receiver / Vault Match</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>${filtered.map((x) => {
+      const idx = all.indexOf(x);
+      const matchBadge = x.matchedPayeeName
+        ? `<div class="ok" style="font-size:11px">Matched: ${esc(x.matchedPayeeName)}</div>`
+        : `<div class="muted" style="font-size:11px">No Vault match (${vaultState.unlocked ? 'not in vault' : 'unlock Vault to match'})</div>`;
+      return `<tr>
+        <td><strong>${esc(x.kind)} (${esc(x.addendaTypeCode)})</strong><div class="mono">${esc(x.reasonCode)}</div></td>
+        <td><strong>${esc(x.reasonText)}</strong><div class="muted" style="font-size:12px">${esc(x.suggestedAction)}</div>${x.detail ? `<div class="mono muted" style="font-size:11px">Addenda: ${esc(x.detail)}</div>` : ''}</td>
+        <td><div>${esc(x.receiverName)}</div><div class="mono muted" style="font-size:11px">${esc(x.routing)} · ${esc(acct(x.account))} · Trace ${esc(x.traceNumber)}</div>${matchBadge}</td>
+        <td class="mono">${esc(formatMoney(x.amountCents))}</td>
+        <td>
+          <select class="ret-status" data-ridx="${idx}" style="padding:4px 6px;font-size:12px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg)">
+            ${['Open', 'In Review', 'Vault Updated', 'Resolved'].map((s) => `<option value="${s}" ${x.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+          <input class="ret-note" data-ridx="${idx}" value="${esc(x.note || '')}" placeholder="Resolution note…" style="width:140px;margin-top:4px;padding:3px 6px;font-size:11px;border:1px solid var(--border);border-radius:5px;background:var(--bg);color:var(--fg)" />
+        </td>
+        <td style="white-space:nowrap">
+          <button type="button" class="btn ret-vault" data-ridx="${idx}" style="padding:4px 8px;font-size:12px">Review in Vault</button>
+        </td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
+
+function importReturnFileText(text, label = 'return-file.ach') {
+  const payees = vaultState.unlocked ? vaultState.payees : [];
+  const { items } = extractReturnsAndNocs(text, payees);
+  if (!items.length) {
+    toast('No Addenda 98 (NOC) or Addenda 99 (Return) records found in this file.');
+    return;
+  }
+  const existingIds = new Set(returnsState.items.map((x) => x.id));
+  let added = 0;
+  for (const it of items) {
+    if (!existingIds.has(it.id)) {
+      returnsState.items.unshift(it);
+      added++;
+    }
+  }
+  saveReturnsStore();
+  renderReturnsView();
+  logAudit('RETURN_IMPORT', label, `Imported ${added} Return/NOC exception(s)`);
+  toast(`Imported ${added} new Return/NOC exception(s) from ${label}`);
+}
+
+function sampleReturnAch() {
+  const pad = (s, n) => String(s ?? '').padEnd(n, ' ').slice(0, n);
+  const n9 = '9'.repeat(94);
+  return [
+    '101 021000021 1234567892612071200A094101' + pad('JPMORGAN CHASE', 23) + pad('ACME WIDGETS INC', 23) + pad('', 8),
+    '5220' + pad('ACME WIDGETS INC', 16) + pad('', 20) + pad('1234567890', 10) + 'COR' + pad('RET/NOC', 10) + '261207261207   1021000020000001',
+    '621021000021' + pad('000123456789', 17) + '0000000000' + pad('EMP0001', 15) + pad('JANE DOE', 22) + '  1021000020000001',
+    '798C01021000020000001' + pad('', 6) + '02100002' + pad('NEW ACCT 000999888777', 44) + '021000020000001',
+    '626111000614' + pad('9876543210', 17) + '0001983200' + pad('EMP0002', 15) + pad('JOHN SMITH', 22) + '  1021000020000002',
+    '799R01021000020000002' + pad('', 6) + '02100002' + pad('INSUFFICIENT FUNDS', 44) + '021000020000002',
+    '82200000040013200063000001983200000000000000' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '021000020000001',
+    '9000001000001000000040013200063000001983200000000000000' + pad('', 39),
+    n9, n9,
+  ].join('\r\n') + '\r\n';
+}
+
+loadReturnsStore();
+$('#navReturns').addEventListener('click', openReturnsView);
+$('#retCloseBtn').addEventListener('click', goHome);
+$('#retImportBtn').addEventListener('click', () => /** @type {HTMLInputElement} */ ($('#retFileInput')).click());
+$('#retFileInput').addEventListener('change', async (ev) => {
+  const input = /** @type {HTMLInputElement} */ (ev.target);
+  const f = input.files?.[0];
+  if (f) importReturnFileText(await f.text(), f.name);
+  input.value = '';
+});
+$('#retSampleBtn').addEventListener('click', () => importReturnFileText(sampleReturnAch(), 'sample-returns-noc.ach'));
+$('#retSearch').addEventListener('input', renderReturnsView);
+$('#retStatusFilter').addEventListener('change', renderReturnsView);
+$('#retClearBtn').addEventListener('click', () => {
+  returnsState.items = returnsState.items.filter((x) => x.status !== 'Resolved' && x.status !== 'Vault Updated');
+  saveReturnsStore();
+  renderReturnsView();
+  toast('Cleared resolved items');
+});
+$('#retExportBtn').addEventListener('click', async () => {
+  if (!returnsState.items.length) return;
+  await saveText('ach-returns-noc-exceptions.csv', exceptionsToCsv(returnsState.items, { maskAccounts: state.mask }), 'CSV', 'csv');
+});
+$('#retTableWrap').addEventListener('change', (ev) => {
+  const t = /** @type {HTMLElement} */ (ev.target);
+  const idx = Number(t.dataset.ridx);
+  if (!Number.isInteger(idx) || !returnsState.items[idx]) return;
+  if (t.classList.contains('ret-status')) {
+    returnsState.items[idx].status = /** @type {HTMLSelectElement} */ (t).value;
+    saveReturnsStore();
+    renderReturnsView();
+  } else if (t.classList.contains('ret-note')) {
+    returnsState.items[idx].note = /** @type {HTMLInputElement} */ (t).value;
+    saveReturnsStore();
+  }
+});
+$('#retTableWrap').addEventListener('click', (ev) => {
+  const btn = /** @type {HTMLElement} */ (ev.target).closest('.ret-vault');
+  if (!btn) return;
+  openVaultView();
+  toast('Review and update payee details manually in Payees & Banks.');
+});
+
+// --- Return / NOC Generator ---
+$('#retGenToggleBtn').addEventListener('click', () => {
+  const card = $('#retGenCard');
+  card.hidden = !card.hidden;
+});
+$('#retGenCancelBtn').addEventListener('click', () => { $('#retGenCard').hidden = true; });
+function buildGeneratedReturnOrNoc() {
+  const kind = /** @type {HTMLSelectElement} */ ($('#retGenKind')).value === 'RETURN' ? 'RETURN' : 'NOC';
+  const reasonCode = /** @type {HTMLInputElement} */ ($('#retGenCode')).value.trim().toUpperCase();
+  const receiverName = /** @type {HTMLInputElement} */ ($('#retGenName')).value.trim();
+  const routing = /** @type {HTMLInputElement} */ ($('#retGenRouting')).value.trim();
+  const account = /** @type {HTMLInputElement} */ ($('#retGenAccount')).value.trim();
+  const amountCents = Math.round((Number(/** @type {HTMLInputElement} */ ($('#retGenAmount')).value) || 0) * 100);
+  const correctedData = /** @type {HTMLInputElement} */ ($('#retGenInfo')).value.trim();
+  const acctCheck = validateBankAccount({ routing, account }, fedAchCustomDir);
+  if (!acctCheck.valid) {
+    toast(acctCheck.errors[0]);
+    return null;
+  }
+  const text = buildReturnOrNocFile({ kind, reasonCode, routing, account, receiverName, amountCents, correctedData });
+  logAudit('GENERATE_RETURN_NOC', `${kind}-${reasonCode}.ach`, `Generated ${kind} (${reasonCode}) for ${receiverName}`);
+  return { kind, reasonCode, text };
+}
+$('#retGenDownloadBtn').addEventListener('click', async () => {
+  const built = buildGeneratedReturnOrNoc();
+  if (!built) return;
+  await saveText(`generated-${built.kind.toLowerCase()}-${built.reasonCode.toLowerCase()}.ach`, built.text, 'ACH File', 'ach');
+  toast(`Generated ${built.kind} (${built.reasonCode}) file.`);
+});
+$('#retGenInspectBtn').addEventListener('click', () => {
+  const built = buildGeneratedReturnOrNoc();
+  if (!built) return;
+  loadText(`generated-${built.kind.toLowerCase()}-${built.reasonCode.toLowerCase()}.ach`, built.text);
+});
+
+// --- Compliance Audit Log & FedACH Directory ---
+const AUDIT_STORAGE_KEY = 'ach_audit_log_v1';
+const FEDACH_STORAGE_KEY = 'ach_fedach_custom_v1';
+let auditLog = /** @type {import('./core/audit.js').AuditEntry[]} */ ([]);
+let fedAchCustomDir = /** @type {Record<string, import('./core/fedach.js').FedAchEntry>|null} */ (null);
+try {
+  const rawAudit = localStorage.getItem(AUDIT_STORAGE_KEY);
+  if (rawAudit) auditLog = JSON.parse(rawAudit);
+} catch { auditLog = []; }
+try {
+  const rawFed = localStorage.getItem(FEDACH_STORAGE_KEY);
+  if (rawFed) fedAchCustomDir = JSON.parse(rawFed);
+} catch { fedAchCustomDir = null; }
+
+async function logAudit(action, target, summary) {
+  try {
+    auditLog = await appendAuditEvent(auditLog, { action, actor: 'desktop-user', target, summary });
+    if (auditLog.length > 1000) auditLog = auditLog.slice(-1000);
+    localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(auditLog));
+    if (!$('#auditView').hidden) renderAuditView();
+  } catch { /* ignore storage quota errors */ }
+}
+
+function updateFedAchStatus() {
+  const customCount = fedAchCustomDir ? Object.keys(fedAchCustomDir).length : 0;
+  $('#fedAchStatus').textContent = customCount
+    ? `Custom FedACH loaded (${customCount.toLocaleString()} institutions) + built-in major US banks`
+    : 'Built-in major US banks active (import FedACHdir.txt to expand)';
+}
+
+function openAuditView() {
+  showView('auditView');
+  setActiveNav('audit');
+  $('#fileName').textContent = 'Dashboard > History & Audit Log';
+  updateFedAchStatus();
+  renderFileHistory();
+  renderAuditView();
+}
+
+async function renderAuditView() {
+  const q = (/** @type {HTMLInputElement} */ ($('#auditSearch'))?.value || '').trim().toLowerCase();
+  const check = await verifyAuditChain(auditLog);
+  const badge = $('#auditChainBadge');
+  badge.textContent = check.valid ? `✓ Chain Verified (${check.count})` : `⚠ Chain Broken at #${check.brokenAt}`;
+  badge.className = `badge ${check.valid ? 'ok' : 'err'}`;
+
+  const rows = auditLog.filter((e) => !q || `${e.action} ${e.target} ${e.summary}`.toLowerCase().includes(q)).slice().reverse();
+  if (!rows.length) {
+    $('#auditTableWrap').innerHTML = '<div class="muted" style="padding:18px">No audit events recorded yet.</div>';
+    return;
+  }
+  $('#auditTableWrap').innerHTML = `
+    <table class="tbl">
+      <thead><tr><th>#</th><th>Timestamp (UTC)</th><th>Action</th><th>Target</th><th>Summary</th><th>SHA-256</th></tr></thead>
+      <tbody>
+        ${rows.slice(0, 200).map((e) => `
+          <tr>
+            <td>${e.seq}</td>
+            <td class="mono">${esc(e.timestamp)}</td>
+            <td><span class="badge">${esc(e.action)}</span></td>
+            <td class="mono">${esc(e.target)}</td>
+            <td>${esc(e.summary)}</td>
+            <td class="mono" title="${esc(e.hash)}">${esc(e.hash.slice(0, 12))}…</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+$('#navAudit').addEventListener('click', openAuditView);
+$('#auditCloseBtn').addEventListener('click', goHome);
+$('#auditSearch').addEventListener('input', renderAuditView);
+$('#fedAchImportBtn').addEventListener('click', () => /** @type {HTMLInputElement} */ ($('#fedAchFileInput')).click());
+$('#fedAchFileInput').addEventListener('change', async (ev) => {
+  const input = /** @type {HTMLInputElement} */ (ev.target);
+  const f = input.files?.[0];
+  if (!f) return;
+  const parsed = parseFedAchDir(await f.text());
+  const count = Object.keys(parsed).length;
+  if (!count) {
+    toast('No valid FedACHdir.txt or CSV routing entries found.');
+  } else {
+    fedAchCustomDir = parsed;
+    localStorage.setItem(FEDACH_STORAGE_KEY, JSON.stringify(parsed));
+    updateFedAchStatus();
+    await logAudit('FEDACH_IMPORT', f.name, `Imported ${count} FedACH routing entries`);
+    toast(`Imported ${count.toLocaleString()} FedACH institutions.`);
+  }
+  input.value = '';
+});
+$('#abaLookupBtn').addEventListener('click', () => {
+  const r = /** @type {HTMLInputElement} */ ($('#abaLookupInput')).value.trim();
+  const res = lookupAbaDirectory(r, fedAchCustomDir);
+  const el = $('#abaLookupResult');
+  if (res.found) {
+    el.textContent = `✓ ${res.name} (${res.city}, ${res.state}) [${res.source}]`;
+    el.style.color = 'var(--ok, #16a34a)';
+  } else if (res.validCheckDigit) {
+    el.textContent = 'Check-digit valid (not in local FedACH directory)';
+    el.style.color = '';
+  } else {
+    el.textContent = `Invalid ABA routing${res.expectedCheckDigit != null ? ` (expected check digit ${res.expectedCheckDigit})` : ''}`;
+    el.style.color = 'var(--err, #dc2626)';
+  }
+});
+$('#auditExportCsvBtn').addEventListener('click', async () => {
+  await saveText('ach-preflight-audit-log.csv', auditToCsv(auditLog), 'CSV', 'csv');
+});
+$('#auditExportJsonBtn').addEventListener('click', async () => {
+  await saveText('ach-preflight-audit-log.json', JSON.stringify(auditLog, null, 2), 'JSON', 'json');
+});
+
+$('#approveBatchBtn').addEventListener('click', async () => {
+  if (!state.result) {
+    toast('Open or generate an ACH file first, then click Record Sign-off.');
+    return;
+  }
+  if (state.result.summary.errors > 0) {
+    if (!confirm(`This file still has ${state.result.summary.errors} validation error(s). Record a sign-off anyway?`)) return;
+  }
+  // This only RECORDS who reviewed the file. It does not block export, and it is not
+  // a two-person control because the app has no separate user identities.
+  const reviewer = await askPrompt('Record Sign-off', 'Enter the name or initials of the person who reviewed this file. This is saved to the History audit log. It does not block export.', 'e.g. Jane Doe (Controller)');
+  if (!reviewer) return;
+  await logAudit('SIGN_OFF_RECORDED', state.fileName, `Sign-off recorded for ${reviewer} (${state.result.summary.entryCount} entries, ${state.result.summary.errors} errors, ${state.result.summary.warnings} warnings)`);
+  toast(`Sign-off recorded for ${reviewer} in History.`);
+});
+
+// --- Saved CSV Mapping Templates ---
+const CSV_TEMPLATES_KEY = 'ach_csv_templates_v1';
+const CSV_MAP_IDS = ['mapName', 'mapRouting', 'mapAccount', 'mapAmount', 'mapType', 'mapId', 'mapAddenda'];
+function loadCsvTemplates() {
+  try { return JSON.parse(localStorage.getItem(CSV_TEMPLATES_KEY) || '[]'); } catch { return []; }
+}
+function renderCsvTemplatesSelect() {
+  const sel = /** @type {HTMLSelectElement} */ ($('#csvTemplateSelect'));
+  if (!sel) return;
+  const list = loadCsvTemplates();
+  sel.innerHTML = '<option value="">Saved mapping template…</option>' + list.map((t, i) => `<option value="${i}">${esc(t.name)}</option>`).join('');
+}
+renderCsvTemplatesSelect();
+$('#csvSaveTemplateBtn').addEventListener('click', async () => {
+  if (!csvState.headers.length) return;
+  const name = await askPrompt('Save CSV Mapping Template', 'Name this column mapping so you can reuse it on future imports:', 'e.g. Gusto Payroll, QuickBooks Vendors');
+  if (!name) return;
+  /** @type {Record<string, string>} */
+  const cols = {};
+  for (const id of CSV_MAP_IDS) {
+    const sel = /** @type {HTMLSelectElement|null} */ (document.getElementById(id));
+    const idx = sel ? Number(sel.value) : -1;
+    cols[id] = idx >= 0 && csvState.headers[idx] ? csvState.headers[idx] : '';
+  }
+  const list = loadCsvTemplates().filter((t) => t.name !== name);
+  list.push({ name, cols });
+  localStorage.setItem(CSV_TEMPLATES_KEY, JSON.stringify(list));
+  renderCsvTemplatesSelect();
+  renderDashKpis();
+  toast(`Saved CSV template "${name}".`);
+});
+$('#csvTemplateSelect').addEventListener('change', (ev) => {
+  const idx = Number(/** @type {HTMLSelectElement} */ (ev.target).value);
+  const list = loadCsvTemplates();
+  const tpl = Number.isInteger(idx) ? list[idx] : null;
+  if (!tpl || !csvState.headers.length) return;
+  for (const id of CSV_MAP_IDS) {
+    const sel = /** @type {HTMLSelectElement|null} */ (document.getElementById(id));
+    if (!sel) continue;
+    const hName = tpl.cols?.[id];
+    const colIdx = hName ? csvState.headers.findIndex((h) => h.trim().toLowerCase() === hName.trim().toLowerCase()) : -1;
+    if (colIdx >= 0) sel.value = String(colIdx);
+  }
+  refreshCsvPreview();
+  toast(`Applied CSV mapping "${tpl.name}".`);
+});
+
+$('#retReconcileBtn').addEventListener('click', () => /** @type {HTMLInputElement} */ ($('#retReconcileInput')).click());
+$('#retReconcileInput').addEventListener('change', async (ev) => {
+  const input = /** @type {HTMLInputElement} */ (ev.target);
+  const f = input.files?.[0];
+  if (!f) return;
+  const text = await f.text();
+  const rec = reconcileAchFiles(text, returnsState.items);
+  const banner = $('#retReconcileBanner');
+  banner.hidden = false;
+  banner.innerHTML = `
+    <strong>Reconciliation vs. ${esc(f.name)}:</strong>
+    <span class="badge ok">${rec.settledCount} Settled</span>
+    <span class="badge err">${rec.returnedCount} Returned</span>
+    <span class="badge">${rec.nocCount} NOC</span>
+    <span class="muted">${rec.totalSubmitted} submitted · ${rec.unmatchedExceptionCount} unmatched exception(s)</span>`;
+  await logAudit('RECONCILE_BATCH', f.name, `Settled=${rec.settledCount}, Returned=${rec.returnedCount}, NOC=${rec.nocCount}`);
+  input.value = '';
+});
+
+// --- Dashboard KPI Strip (ACH Pro-style overview) ---
+function renderDashKpis() {
+  const wrap = $('#dashKpiCards');
+  if (!wrap) return;
+  const payeeVal = vaultState.unlocked ? `${vaultState.payees.length} Payees` : (hasStoredVault() ? 'Locked' : 'Set Up');
+  const tplCount = loadCsvTemplates().length;
+  const openRet = returnsState.items.filter((x) => x.status !== 'Resolved' && x.status !== 'Vault Updated').length;
+  wrap.innerHTML = `
+    <div class="kpi-card teal" id="kpiPayeesCard" title="Open Encrypted Payee Vault">
+      <div class="kpi-plus">+</div>
+      <div class="k">Payees &amp; Banks</div>
+      <div class="v">${esc(payeeVal)}</div>
+      <div class="sub">${vaultState.unlocked ? 'AES-256-GCM unlocked' : 'Click to open Payee Vault'}</div>
+    </div>
+    <div class="kpi-card amber" id="kpiTemplatesCard" title="Open CSV → ACH">
+      <div class="kpi-plus">+</div>
+      <div class="k">Saved CSV Templates</div>
+      <div class="v">${tplCount}</div>
+      <div class="sub">Reusable spreadsheet mappings</div>
+    </div>
+    <div class="kpi-card blue" id="kpiReturnsCard" title="Open Returns & NOCs">
+      <div class="kpi-plus">+</div>
+      <div class="k">Open Returns &amp; NOCs</div>
+      <div class="v">${openRet}</div>
+      <div class="sub">${returnsState.items.length} total exception(s)</div>
+    </div>`;
+  $('#kpiPayeesCard').addEventListener('click', openVaultView);
+  $('#kpiTemplatesCard').addEventListener('click', openCsvGen);
+  $('#kpiReturnsCard').addEventListener('click', openReturnsView);
+  const homeOpen = $('#homeOpenAchBtn');
+  if (homeOpen && !homeOpen.dataset.wired) {
+    homeOpen.dataset.wired = '1';
+    homeOpen.addEventListener('click', openPicker);
+  }
+}
+renderDashKpis();
+
+// --- Interactive 6-Step Guided Tour (ACH Pro-style) ---
+const TOUR_STEPS = [
+  {
+    title: '1. Simple Dashboard & Quick Start',
+    body: '<p>Start from the <strong>Dashboard</strong> to see your Payee Vault status, saved CSV templates, and open Return/NOC exceptions at a glance.</p><p class="muted">You can inspect an existing <code>.ach</code> file, launch the 3-step <strong>Create ACH Wizard</strong>, or convert a spreadsheet in seconds.</p>',
+    tryLabel: 'Go to Dashboard',
+    action: () => goHome(),
+  },
+  {
+    title: '2. Encrypted Payees & Bank Profiles',
+    body: '<p>Store employee/vendor bank accounts and origination bank profiles locally using <strong>AES-256-GCM encryption</strong>.</p><p class="muted">Choose a 12+ character passphrase once; your data never leaves your PC.</p>',
+    tryLabel: 'Open Payees & Banks →',
+    action: () => openVaultView(),
+  },
+  {
+    title: '3. Excel / CSV → NACHA + Templates',
+    body: '<p>Import any payroll or vendor CSV, map columns once, and click <strong>Save Mapping</strong> so future imports apply your template automatically.</p><p class="muted">Every generated file is automatically balanced and checked before export.</p>',
+    tryLabel: 'Open CSV → ACH →',
+    action: () => openCsvGen(),
+  },
+  {
+    title: '4. Deep NACHA, Holiday & Risk Checks',
+    body: '<p>Inspect every record and field in <strong>File Inspector</strong>. ACH Preflight flags formatting errors, <strong>Federal Reserve banking holidays</strong>, SEC rules (<code>WEB</code>/<code>TEL</code>/<code>POP</code>), and <strong>2026 risk indicators</strong>.</p><p class="muted">Use <strong>Auto-Fix</strong> for safe structural repairs or edit any line inline.</p>',
+    tryLabel: 'Load Sample Broken File →',
+    action: () => loadSample('broken-payroll.ach'),
+  },
+  {
+    title: '5. Returns, NOCs & Reconciliation',
+    body: '<p>Import bank <strong>Return (99)</strong> and <strong>NOC (98)</strong> files, match them to your Payee Vault, reconcile against your submitted batch, or generate test Return/NOC files.</p><p class="muted">ACH Preflight never auto-retries payments or edits bank details without human review.</p>',
+    tryLabel: 'Open Returns & NOCs →',
+    action: () => openReturnsView(),
+  },
+  {
+    title: '6. Audit Log, FedACH & Remittance Notices',
+    body: '<p>Every action is recorded in a <strong>SHA-256 hash-chained Audit Log</strong>, with local FedACH routing lookup, sign-off recording, CLI automation, and offline <strong>Remittance Notices</strong> under <strong>Export ▾</strong>.</p><p class="muted">100% offline — zero network access.</p>',
+    tryLabel: 'Open Audit & FedACH →',
+    action: () => openAuditView(),
+  },
+];
+let tourIdx = 0;
+function renderTourStep() {
+  const s = TOUR_STEPS[tourIdx];
+  $('#tourStepBadge').textContent = `Step ${tourIdx + 1} of ${TOUR_STEPS.length}`;
+  $('#tourTitle').textContent = s.title;
+  $('#tourBody').innerHTML = s.body;
+  $('#tourTryBtn').textContent = s.tryLabel;
+  $('#tourProgressBar').style.width = `${Math.round(((tourIdx + 1) / TOUR_STEPS.length) * 100)}%`;
+  /** @type {HTMLButtonElement} */ ($('#tourPrevBtn')).disabled = tourIdx === 0;
+  $('#tourNextBtn').textContent = tourIdx === TOUR_STEPS.length - 1 ? 'Finish ✓' : 'Next →';
+}
+function openTour(idx = 0) {
+  tourIdx = idx;
+  renderTourStep();
+  $('#tourModal').hidden = false;
+}
+$('#takeTourBtn').addEventListener('click', () => openTour(0));
+$('#tourCloseBtn').addEventListener('click', () => { $('#tourModal').hidden = true; });
+$('#tourPrevBtn').addEventListener('click', () => { if (tourIdx > 0) { tourIdx--; renderTourStep(); } });
+$('#tourNextBtn').addEventListener('click', () => {
+  if (tourIdx < TOUR_STEPS.length - 1) { tourIdx++; renderTourStep(); }
+  else { $('#tourModal').hidden = true; }
+});
+$('#tourTryBtn').addEventListener('click', () => {
+  const act = TOUR_STEPS[tourIdx]?.action;
+  $('#tourModal').hidden = true;
+  if (act) act();
+});
+
+// --- Offline Remittance Notices (ACH Pro-style payment email preview) ---
+function buildRemittanceHtml() {
+  if (!state.result) return '';
+  const note = (/** @type {HTMLInputElement} */ ($('#remCustomNote'))?.value || '').trim();
+  const blocks = [];
+  for (const b of state.result.batches) {
+    const eff = b.header?.effectiveEntryDate || 'Next Banking Day';
+    const company = b.header?.companyName || 'Originator';
+    for (const e of b.entries) {
+      const rName = (e.receiverName || 'Recipient').trim();
+      const amt = formatMoney(e.amountCents);
+      const acct = state.mask ? maskAccount(e.dfiAccountNumber) : e.dfiAccountNumber;
+      blocks.push(`
+        <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px">
+          <div style="font-weight:700;margin-bottom:4px">Payment Notice — ${esc(rName)}</div>
+          <div style="font-size:13px;margin-bottom:6px">Your payment from <strong>${esc(company)}</strong> of <strong>${esc(amt)}</strong> is scheduled for <strong>${esc(eff)}</strong> (Account <code>${esc(acct)}</code> · Trace <code>${esc(e.traceNumber)}</code>).</div>
+          ${note ? `<div style="font-size:12px;padding:6px 8px;border-left:3px solid #16a34a;background:rgba(22,163,74,.08);margin-top:6px">${esc(note)}</div>` : ''}
+        </div>`);
+    }
+  }
+  return blocks.join('') || '<div class="muted">No entries in loaded file.</div>';
+}
+function openRemittanceModal() {
+  if (!state.result) return;
+  $('#remPreviewWrap').innerHTML = buildRemittanceHtml();
+  $('#remittanceModal').hidden = false;
+}
+$('#remCloseBtn').addEventListener('click', () => { $('#remittanceModal').hidden = true; });
+$('#remCustomNote').addEventListener('input', () => {
+  if (!$('#remittanceModal').hidden) $('#remPreviewWrap').innerHTML = buildRemittanceHtml();
+});
+$('#remCopyBtn').addEventListener('click', async () => {
+  const txt = $('#remPreviewWrap').innerText || '';
+  if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(txt);
+  toast('Copied remittance notices to clipboard.');
+});
+$('#remSaveHtmlBtn').addEventListener('click', async () => {
+  const html = `<!doctype html><meta charset="utf-8"><title>Remittance Notices</title><body style="font-family:system-ui,sans-serif;max-width:720px;margin:24px auto">${buildRemittanceHtml()}</body>`;
+  await saveText(`${baseName()}-remittance-notices.html`, html, 'HTML', 'html');
+  logAudit('EXPORT_REMITTANCE', state.fileName, 'Saved offline remittance notices HTML');
+});
+
+// --- Sidebar Collapse (Full-Screen Edit Mode) ---
+$('#toggleSidebarBtn').addEventListener('click', () => {
+  const shell = document.querySelector('.app-shell');
+  if (!shell) return;
+  const hidden = shell.classList.toggle('sidebar-hidden');
+  $('#toggleSidebarBtn').textContent = hidden ? '☰ Show Menu' : '☰';
+});
+
+// --- Sidebar Nav Routing ---
+$('#navTemplates').addEventListener('click', openTemplatesView);
+
+// --- Reusable In-App Prompt Modal (works in Tauri WebView2) ---
+let promptResolve = /** @type {((val: string|null) => void)|null} */ (null);
+function askPrompt(title, desc = '', placeholder = '', defaultVal = '') {
+  return new Promise((resolve) => {
+    promptResolve = resolve;
+    $('#promptTitle').textContent = title;
+    $('#promptDesc').textContent = desc;
+    const inp = /** @type {HTMLInputElement} */ ($('#promptInput'));
+    inp.placeholder = placeholder;
+    inp.value = defaultVal;
+    $('#promptModal').hidden = false;
+    inp.focus();
+  });
+}
+function closePrompt(val = null) {
+  $('#promptModal').hidden = true;
+  if (promptResolve) {
+    const fn = promptResolve;
+    promptResolve = null;
+    fn(val);
+  }
+}
+$('#promptCloseBtn').addEventListener('click', () => closePrompt(null));
+$('#promptCancelBtn').addEventListener('click', () => closePrompt(null));
+$('#promptForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const v = /** @type {HTMLInputElement} */ ($('#promptInput')).value.trim();
+  closePrompt(v || null);
+});
+
+// --- Recent ACH File History (shown in History view) ---
+const HISTORY_STORAGE_KEY = 'ach_file_history_v1';
+let fileHistory = /** @type {Array<{ name: string, entries: number, creditsCents: number, debitsCents: number, errors: number, timestamp: string, text?: string }>} */ ([]);
+try { fileHistory = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || '[]'); } catch { fileHistory = []; }
+function recordFileHistory(name, text, result) {
+  const s = result?.summary || {};
+  const item = {
+    name,
+    entries: s.entryCount || 0,
+    creditsCents: s.totalCreditsCents || 0,
+    debitsCents: s.totalDebitsCents || 0,
+    errors: s.errors || 0,
+    timestamp: new Date().toISOString(),
+    text: text && text.length <= 250000 ? text : undefined,
+  };
+  fileHistory = [item, ...fileHistory.filter((x) => x.name !== name || x.entries !== item.entries)].slice(0, 15);
+  try { localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(fileHistory)); } catch { /* ignore quota */ }
+}
+function renderFileHistory() {
+  const wrap = $('#fileHistoryWrap');
+  if (!wrap) return;
+  if (!fileHistory.length) {
+    wrap.innerHTML = '<div class="muted" style="padding:14px">No ACH files opened or generated yet.</div>';
+    return;
+  }
+  wrap.innerHTML = `
+    <table class="tbl">
+      <thead><tr><th>File</th><th>Entries</th><th>Credits</th><th>Debits</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+      <tbody>
+        ${fileHistory.map((h, i) => `
+          <tr>
+            <td><strong>${esc(h.name)}</strong></td>
+            <td>${h.entries}</td>
+            <td class="mono">${esc(formatMoney(h.creditsCents))}</td>
+            <td class="mono">${esc(formatMoney(h.debitsCents))}</td>
+            <td><span class="badge ${h.errors ? 'err' : 'ok'}">${h.errors ? `${h.errors} error(s)` : 'Valid'}</span></td>
+            <td class="mono">${esc(h.timestamp.slice(0, 16).replace('T', ' '))}</td>
+            <td>
+              ${h.text ? `<button class="btn hist-open" data-hidx="${i}">Inspect</button> <button class="btn hist-edit" data-hidx="${i}">Edit</button>` : '<span class="muted">Too large to cache</span>'}
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+$('#fileHistoryWrap').addEventListener('click', (ev) => {
+  const t = /** @type {HTMLElement} */ (ev.target);
+  const idx = Number(t.dataset.hidx);
+  const item = Number.isInteger(idx) ? fileHistory[idx] : null;
+  if (!item?.text) return;
+  if (t.classList.contains('hist-open')) {
+    loadText(item.name, item.text);
+  } else if (t.classList.contains('hist-edit')) {
+    loadText(item.name, item.text);
+    openInspectorInWizard();
+  }
+});
+
+// --- Dedicated Templates View ---
+function openTemplatesView() {
+  showView('templatesView');
+  setActiveNav('templates');
+  $('#fileName').textContent = 'Dashboard > Templates';
+  renderTemplatesView();
+}
+function renderTemplatesView() {
+  const csvList = loadCsvTemplates();
+  $('#tplCsvWrap').innerHTML = csvList.length
+    ? `<table class="tbl"><thead><tr><th>Template Name</th><th>Mapped Fields</th><th>Action</th></tr></thead><tbody>
+        ${csvList.map((t, i) => `<tr><td><strong>${esc(t.name)}</strong></td><td class="muted">${Object.values(t.cols || {}).filter(Boolean).length} columns</td><td><button class="btn primary tpl-use-csv" data-tidx="${i}">Use in Imports</button> <button class="btn tpl-del-csv" data-tidx="${i}">Delete</button></td></tr>`).join('')}
+      </tbody></table>`
+    : '<div class="muted" style="padding:14px">No CSV mapping templates saved yet. Go to <strong>Imports</strong>, load a CSV, and click <strong>Save Mapping</strong>.</div>';
+
+  const projs = wizState.projects || [];
+  $('#tplProjWrap').innerHTML = projs.length
+    ? `<table class="tbl"><thead><tr><th>Project Name</th><th>Company</th><th>Recipients</th><th>Updated</th><th>Action</th></tr></thead><tbody>
+        ${projs.map((p) => `<tr><td><strong>${esc(p.projectName)}</strong></td><td>${esc(p.companyName)}</td><td>${(p.recipients || []).length}</td><td class="mono">${esc((p.updatedAt || '').slice(0, 10))}</td><td><button class="btn primary tpl-edit-proj" data-pid="${esc(p.id)}">Edit</button> <button class="btn tpl-del-proj" data-pid="${esc(p.id)}">Delete</button></td></tr>`).join('')}
+      </tbody></table>`
+    : '<div class="muted" style="padding:14px">No saved payment projects yet. Click <strong>+ New Project</strong> to start.</div>';
+}
+$('#tplCloseBtn').addEventListener('click', goHome);
+$('#tplGoCsvBtn').addEventListener('click', openCsvGen);
+$('#tplNewProjBtn').addEventListener('click', () => {
+  const proj = defaultProjectData(wizState.projects.length + 1);
+  wizState.projects.unshift(proj);
+  applyProjectToUI(proj);
+  persistProjects();
+  openWizard(1);
+});
+$('#tplCsvWrap').addEventListener('click', (ev) => {
+  const t = /** @type {HTMLElement} */ (ev.target);
+  const idx = Number(t.dataset.tidx);
+  if (!Number.isInteger(idx)) return;
+  if (t.classList.contains('tpl-use-csv')) {
+    openCsvGen();
+    const sel = /** @type {HTMLSelectElement} */ ($('#csvTemplateSelect'));
+    if (sel) { sel.value = String(idx); sel.dispatchEvent(new Event('change')); }
+  } else if (t.classList.contains('tpl-del-csv')) {
+    const list = loadCsvTemplates();
+    list.splice(idx, 1);
+    localStorage.setItem(CSV_TEMPLATES_KEY, JSON.stringify(list));
+    renderCsvTemplatesSelect();
+    renderTemplatesView();
+    renderDashKpis();
+
+// --- "What's new" card (shows once per release note id, then stays dismissed) ---
+const WHATS_NEW_ID = '2026-12-beta-2';
+const WHATS_NEW_KEY = 'ach_whatsnew_seen';
+try {
+  if (localStorage.getItem(WHATS_NEW_KEY) !== WHATS_NEW_ID) $('#whatsNewCard').hidden = false;
+} catch { /* storage unavailable: just don't show */ }
+$('#whatsNewDismissBtn').addEventListener('click', () => {
+  $('#whatsNewCard').hidden = true;
+  try { localStorage.setItem(WHATS_NEW_KEY, WHATS_NEW_ID); } catch { /* ignore */ }
+});  }
+});
+$('#tplProjWrap').addEventListener('click', (ev) => {
+  const t = /** @type {HTMLElement} */ (ev.target);
+  const pid = t.dataset.pid;
+  if (!pid) return;
+  const proj = wizState.projects.find((p) => p.id === pid);
+  if (t.classList.contains('tpl-edit-proj') && proj) {
+    applyProjectToUI(proj);
+    openWizard(proj.step || 1);
+  } else if (t.classList.contains('tpl-del-proj')) {
+    wizState.projects = wizState.projects.filter((p) => p.id !== pid);
+    persistProjects();
+    renderTemplatesView();
+  }
+});
+
+// --- ACH Authorizations Manager ---
+const AUTH_STORAGE_KEY = 'ach_authorizations_v1';
+let authRecords = /** @type {Array<{ id: string, recipient: string, type: string, date: string, ref: string, status: string }>} */ ([]);
+try { authRecords = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || '[]'); } catch { authRecords = []; }
+function saveAuthStore() { localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authRecords)); }
+function openAuthView() {
+  showView('authView');
+  setActiveNav('auth');
+  $('#fileName').textContent = 'Dashboard > Authorizations';
+  renderAuthView();
+}
+function renderAuthView() {
+  const wrap = $('#authTableWrap');
+  if (!authRecords.length) {
+    wrap.innerHTML = '<div class="muted" style="padding:18px">No authorization records saved yet. Add one above to track 2-year NACHA retention compliance.</div>';
+    return;
+  }
+  wrap.innerHTML = `
+    <table class="tbl">
+      <thead><tr><th>Recipient</th><th>Type</th><th>Auth Date</th><th>Reference</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        ${authRecords.map((a, idx) => `
+          <tr>
+            <td><strong>${esc(a.recipient)}</strong></td>
+            <td>${esc(a.type)}</td>
+            <td class="mono">${esc(a.date)}</td>
+            <td class="mono">${esc(a.ref || '—')}</td>
+            <td><span class="badge ${a.status === 'Active' ? 'ok' : 'err'}">${esc(a.status)}</span></td>
+            <td>
+              <button class="btn auth-toggle" data-aidx="${idx}">${a.status === 'Active' ? 'Revoke' : 'Restore'}</button>
+              <button class="btn auth-del" data-aidx="${idx}">Delete</button>
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+$('#navAuth').addEventListener('click', openAuthView);
+$('#authCloseBtn').addEventListener('click', goHome);
+$('#authForm').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const recipient = /** @type {HTMLInputElement} */ ($('#authRecipient')).value.trim();
+  const type = /** @type {HTMLSelectElement} */ ($('#authType')).value;
+  const date = /** @type {HTMLInputElement} */ ($('#authDate')).value;
+  const ref = /** @type {HTMLInputElement} */ ($('#authRef')).value.trim();
+  if (!recipient || !date) return;
+  authRecords.unshift({ id: `auth-${Date.now()}`, recipient, type, date, ref, status: 'Active' });
+  saveAuthStore();
+  renderAuthView();
+  logAudit('AUTH_ADDED', recipient, `${type} authorization dated ${date}`);
+  /** @type {HTMLFormElement} */ ($('#authForm')).reset();
+  toast(`Saved authorization for ${recipient}`);
+});
+$('#authTableWrap').addEventListener('click', (ev) => {
+  const t = /** @type {HTMLElement} */ (ev.target);
+  const idx = Number(t.dataset.aidx);
+  if (!Number.isInteger(idx) || !authRecords[idx]) return;
+  if (t.classList.contains('auth-toggle')) {
+    authRecords[idx].status = authRecords[idx].status === 'Active' ? 'Revoked' : 'Active';
+    saveAuthStore();
+    renderAuthView();
+  } else if (t.classList.contains('auth-del')) {
+    authRecords.splice(idx, 1);
+    saveAuthStore();
+    renderAuthView();
+  }
+});
+$('#authExportBtn').addEventListener('click', async () => {
+  const safe = (v) => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const rows = [['Recipient', 'Type', 'Auth Date', 'Reference', 'Status'].map(safe).join(',')];
+  for (const a of authRecords) rows.push([a.recipient, a.type, a.date, a.ref, a.status].map(safe).join(','));
+  await saveText('ach-authorizations.csv', rows.join('\r\n') + '\r\n', 'CSV', 'csv');
+});
+
+// dev helper: ?sample=broken-payroll.ach&tab=raw  |  ?view=returns&demo=1  (used for screenshots)
 const params = new URLSearchParams(location.search);
 if (params.get('sample')) {
   loadSample(params.get('sample')).then(() => {
     if (params.get('tab')) switchTab(params.get('tab'));
     if (params.get('line')) goToLine(Number(params.get('line')));
   });
+} else if (params.get('view') === 'returns') {
+  openReturnsView();
+  if (params.get('demo')) importReturnFileText(sampleReturnAch(), 'sample-returns-noc.ach');
 }

@@ -20,17 +20,34 @@
           <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
           <span>Dashboard</span>
         </button>
-        <button class="nav-item" data-nav="create" id="navCreate">
+        <button class="nav-item nav-create" data-nav="create" id="navCreate">
           <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2Z"/></svg>
-          <span>Create ACH File</span>
+          <span>Create File</span>
         </button>
-        <button class="nav-item" data-nav="payees" id="payeesBtn">
-          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3Zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3Zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5Zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5Z"/></svg>
-          <span>Payees &amp; Banks</span>
+        <div class="side-label" style="margin-top:6px">Data</div>
+        <button class="nav-item" data-nav="templates" id="navTemplates">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M4 6h16v2H4V6Zm0 5h16v2H4v-2Zm0 5h10v2H4v-2Z"/></svg>
+          <span>Templates</span>
         </button>
         <button class="nav-item" data-nav="csv" id="csvGenBtn">
           <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm4 18H6V4h7v5h5v11Zm-8-7h2v2h2v2h-2v2h-2v-2H8v-2h2v-2Z"/></svg>
-          <span>CSV → ACH</span>
+          <span>Imports</span>
+        </button>
+        <button class="nav-item" data-nav="payees" id="payeesBtn">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3Zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3Zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5Zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5Z"/></svg>
+          <span>Recipients</span>
+        </button>
+        <button class="nav-item" data-nav="auth" id="navAuth">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4Zm-1.5 14.5L6.5 11.5l1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7Z"/></svg>
+          <span>Authorizations</span>
+        </button>
+        <button class="nav-item" data-nav="returns" id="navReturns">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M19 7v4H5.83l3.58-3.59L8 6l-6 6 6 6 1.41-1.41L5.83 13H21V7h-2Z"/></svg>
+          <span>Returns And NOCs</span>
+        </button>
+        <button class="nav-item" data-nav="audit" id="navAudit">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18Zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12Z"/></svg>
+          <span>History</span>
         </button>
         <button class="nav-item" data-nav="results" id="navInspector" disabled>
           <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5Zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14Z"/></svg>
@@ -45,6 +62,7 @@
         <button class="side-link" id="reverseBtn" disabled>↺ Create Reversal Batch</button>
         <button class="side-link" id="quickCsvBtn" disabled>⤓ ACH → CSV / Excel</button>
         <button class="side-link" id="editAsProjectBtn" disabled>✎ Edit as Project</button>
+        <button class="side-link" id="approveBatchBtn" disabled title="Records who reviewed this file in the History log. Does not block export.">✓ Record Sign-off…</button>
       </div>
 
       <div class="side-section">
@@ -64,8 +82,10 @@
     <!-- Right Workspace -->
     <div class="workspace">
       <header class="topbar">
+        <button id="toggleSidebarBtn" class="btn" title="Hide / Show Sidebar (Full-Screen Edit)" style="padding:6px 10px">☰</button>
         <div class="file-name" id="fileName">Dashboard · Ready</div>
         <div class="actions">
+          <button id="takeTourBtn" class="btn" title="Interactive 1-minute product tour">▶ Take a Tour</button>
           <button id="undoBtn" class="btn" disabled title="Undo last edit (Ctrl+Z)">↶ Undo</button>
           <button id="openBtn" class="btn primary">Open .ach File…</button>
           <div class="menu" id="exportMenu">
@@ -77,6 +97,7 @@
               <button data-export="print">Print / Save as PDF</button>
               <button data-export="entries">Entries (CSV)</button>
               <button data-export="issues">Issues (CSV)</button>
+              <button data-export="remittance">Remittance Notices (Preview / Save)</button>
             </div>
           </div>
         </div>
@@ -87,6 +108,21 @@
         <!-- Dashboard / Home -->
         <section id="empty" class="empty">
           <div class="home-wrap">
+            <div class="workflow-card" id="whatsNewCard" hidden style="border-left:4px solid #10b981">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+                <div>
+                  <strong>What's new</strong>
+                  <ul class="muted" style="margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.5">
+                    <li><strong>Returns &amp; NOCs:</strong> import bank return files, match them to payees and track each fix.</li>
+                    <li><strong>History &amp; audit log:</strong> recent files plus a tamper-evident record of what was done.</li>
+                    <li><strong>Record Sign-off</strong> and an <strong>unsaved-changes warning</strong> when you leave an edited file.</li>
+                    <li><strong>▶ Take a Tour</strong> in the top bar shows each area in about a minute.</li>
+                  </ul>
+                </div>
+                <button class="btn" id="whatsNewDismissBtn" type="button">Got it</button>
+              </div>
+            </div>
+            <div class="cards" id="dashKpiCards" style="margin-bottom:14px"></div>
             <div class="workflow-card">
               <div class="drop-head">
                 <div>
@@ -94,9 +130,10 @@
                   <p class="muted" style="margin:0">Guided 3-step wizard for Payroll Direct Deposit, Vendor Payments, or Customer Debits — no accounting jargon required.</p>
                 </div>
                 <div class="drop-actions">
-                  <button class="btn primary" id="startWizardBtn">Start Create ACH Wizard →</button>
+                  <button class="btn success" id="startWizardBtn">+ Create From Scratch</button>
+                  <button class="btn" id="csvGenBtn2">From Excel / CSV</button>
+                  <button class="btn" id="homeOpenAchBtn">Inspect .ach File…</button>
                   <button class="btn" id="payeesBtn2">Payee Vault</button>
-                  <button class="btn" id="csvGenBtn2">Quick CSV → ACH</button>
                 </div>
               </div>
               <div class="steps-grid" style="margin-top:14px">
@@ -298,17 +335,20 @@
             <h3 id="vaultLockTitle">Create Encrypted Payee Vault</h3>
             <p class="muted" id="vaultLockDesc">Payee records and project drafts are encrypted locally with AES-256-GCM. Use a strong passphrase of at least 12 characters. Keep your passphrase safe: it cannot be recovered.</p>
             <div class="vault-pass-row">
-              <input type="password" id="vaultPassInput" placeholder="Create / enter passphrase (min 12 characters)" />
+              <input type="password" id="vaultPassInput" placeholder="Enter your vault passphrase" autocomplete="current-password" />
+              <button class="btn" id="vaultPassToggleBtn" type="button">Show</button>
               <button class="btn primary" id="vaultUnlockBtn">Create &amp; Unlock</button>
               <button class="btn" id="vaultImportBtn">Import backup…</button>
               <input type="file" id="vaultImportInput" accept=".achvault,.json" hidden />
             </div>
+            <div id="vaultPassHint" class="muted" style="font-size:12px;margin-top:6px"></div>
             <label class="toggle" id="vaultDemoWrap" style="margin-top:10px">
               <input type="checkbox" id="vaultDemoCheck" checked /> <span>Pre-fill with 4 demo employees &amp; vendors</span>
             </label>
             <div id="vaultLockErr" class="csv-status" style="margin-top:10px"></div>
-            <div id="vaultResetWrap" hidden style="margin-top:12px">
+            <div id="vaultResetWrap" hidden style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
               <button class="btn" id="vaultResetBtn">Reset / Delete local vault</button>
+              <span class="muted" style="font-size:12px">Forgot your passphrase? Reset erases the locked vault so you can start fresh.</span>
             </div>
           </div>
 
@@ -432,6 +472,10 @@
               <div class="csv-upload-bar">
                 <button class="btn primary" id="csvPickBtn">Choose CSV file…</button>
                 <button class="btn" id="csvSampleBtn">Load sample CSV</button>
+                <select id="csvTemplateSelect" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg)">
+                  <option value="">Saved mapping template…</option>
+                </select>
+                <button class="btn" id="csvSaveTemplateBtn" type="button" disabled>Save Mapping</button>
                 <span class="muted" id="csvFileLabel">No CSV loaded</span>
                 <input type="file" id="csvFileInput" accept=".csv,text/csv,text/plain" hidden />
               </div>
@@ -442,6 +486,157 @@
                 <button class="btn" id="csvSaveBtn" disabled>Save .ach file…</button>
               </div>
             </div>
+          </div>
+        </section>
+
+        <!-- Returns & NOC Resolution Manager -->
+        <section id="returnsView" class="csv-gen" hidden>
+          <div class="csv-head">
+            <div>
+              <h2>Returns &amp; NOC Resolution Manager</h2>
+              <p class="muted">Import bank Return (99) &amp; NOC (98) files, match to your Payee Vault, and track human-reviewed resolutions.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn primary" id="retImportBtn">Import Return / NOC .ach…</button>
+              <button class="btn" id="retSampleBtn">Load Sample Return/NOC</button>
+              <button class="btn" id="retReconcileBtn">Reconcile Submitted File…</button>
+              <button class="btn" id="retGenToggleBtn">Generate Return / NOC…</button>
+              <button class="btn" id="retExportBtn" disabled>Export Exception Report (CSV)</button>
+              <button class="btn" id="retCloseBtn">← Dashboard</button>
+              <input type="file" id="retFileInput" accept=".ach,.txt,.dat,.nacha" hidden />
+              <input type="file" id="retReconcileInput" accept=".ach,.txt,.dat,.nacha" hidden />
+            </div>
+          </div>
+          <div id="retReconcileBanner" class="csv-card" hidden style="margin-bottom:14px"></div>
+
+          <div id="retGenCard" class="csv-card" hidden style="margin-bottom:14px">
+            <h3 style="margin-top:0">Generate Outgoing Return (799) or NOC (798) File</h3>
+            <p class="muted" style="margin-top:4px">Creates a valid 94-character NACHA Return or Notification of Change (.ach) file for testing or ODFI/processor workflows.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px">
+              <label>Type<select id="retGenKind" style="width:100%;margin-top:4px;padding:7px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg)"><option value="NOC">NOC (798 / COR)</option><option value="RETURN">Return (799)</option></select></label>
+              <label>Reason Code<input id="retGenCode" value="C01" maxlength="3" placeholder="C01 or R01" style="width:100%;margin-top:4px" /></label>
+              <label>Receiver Name<input id="retGenName" value="JANE DOE" style="width:100%;margin-top:4px" /></label>
+              <label>Routing (9 digits)<input id="retGenRouting" value="021000021" maxlength="9" style="width:100%;margin-top:4px" /></label>
+              <label>Account #<input id="retGenAccount" value="000123456789" style="width:100%;margin-top:4px" /></label>
+              <label>Amount ($)<input id="retGenAmount" type="number" step="0.01" value="0.00" style="width:100%;margin-top:4px" /></label>
+              <label style="grid-column:1/-1">Corrected / Addenda Info<input id="retGenInfo" value="NEW ACCT 000999888777" style="width:100%;margin-top:4px" /></label>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button class="btn primary" id="retGenDownloadBtn" type="button">Download .ach File</button>
+              <button class="btn" id="retGenInspectBtn" type="button">Open in File Inspector</button>
+              <button class="btn" id="retGenCancelBtn" type="button">Close</button>
+            </div>
+          </div>
+
+          <div class="cards" id="retCards" style="margin-bottom:14px"></div>
+
+          <div class="csv-card">
+            <div class="toolbar" style="margin-bottom:10px">
+              <input type="search" id="retSearch" placeholder="Search code (R01, C01), receiver, trace, or status…" />
+              <select id="retStatusFilter" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg)">
+                <option value="all">All Statuses</option>
+                <option value="Open">Open</option>
+                <option value="In Review">In Review</option>
+                <option value="Vault Updated">Vault Updated</option>
+                <option value="Resolved">Resolved</option>
+              </select>
+              <button class="btn" id="retClearBtn">Clear Resolved</button>
+            </div>
+            <div id="retTableWrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- History, Compliance Audit Log & Local FedACH Directory -->
+        <section id="auditView" class="csv-gen" hidden>
+          <div class="csv-head">
+            <div>
+              <h2>History, Compliance Audit Log &amp; FedACH</h2>
+              <p class="muted">Recently opened/generated ACH files, tamper-evident SHA-256 audit trail, and local FedACH routing lookup.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn primary" id="fedAchImportBtn">Import FedACHdir.txt…</button>
+              <input type="file" id="fedAchFileInput" accept=".txt,.csv" hidden />
+              <button class="btn" id="auditExportCsvBtn">Export Audit CSV</button>
+              <button class="btn" id="auditExportJsonBtn">Export Audit JSON</button>
+              <button class="btn" id="auditCloseBtn">← Dashboard</button>
+            </div>
+          </div>
+
+          <div class="csv-card" style="margin-bottom:14px">
+            <h3 style="margin-top:0">Recent ACH File History</h3>
+            <div id="fileHistoryWrap" class="table-wrap"></div>
+          </div>
+
+          <div class="csv-card" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div>
+              <strong>FedACH Routing Directory:</strong>
+              <span id="fedAchStatus" class="muted">Built-in major US banks active</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input id="abaLookupInput" maxlength="9" placeholder="Check 9-digit ABA…" style="width:170px" />
+              <button class="btn" id="abaLookupBtn" type="button">Lookup Bank</button>
+              <span id="abaLookupResult" class="muted" style="font-size:12px"></span>
+            </div>
+          </div>
+
+          <div class="csv-card">
+            <div class="toolbar" style="margin-bottom:10px">
+              <input type="search" id="auditSearch" placeholder="Filter by action, target, or summary…" />
+              <span id="auditChainBadge" class="badge ok">Chain Verified</span>
+            </div>
+            <div id="auditTableWrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- ACH Authorizations Manager -->
+        <section id="authView" class="csv-gen" hidden>
+          <div class="csv-head">
+            <div>
+              <h2>ACH Authorizations</h2>
+              <p class="muted">Track signed/electronic ACH authorizations (NACHA requires retaining records for 2 years after termination/revocation).</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn" id="authExportBtn">Export Authorizations (CSV)</button>
+              <button class="btn" id="authCloseBtn">← Dashboard</button>
+            </div>
+          </div>
+
+          <div class="csv-card" style="margin-bottom:14px">
+            <h3 style="margin-top:0">Add Authorization Record</h3>
+            <form id="authForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end">
+              <label>Recipient Name<input id="authRecipient" required placeholder="e.g. Jane Doe" style="width:100%;margin-top:4px" /></label>
+              <label>SEC / Type<select id="authType" style="width:100%;margin-top:4px;padding:7px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg)"><option value="PPD Written">PPD — Written/Signed</option><option value="CCD Agreement">CCD — B2B Agreement</option><option value="WEB Electronic">WEB — Electronic Auth</option><option value="TEL Oral">TEL — Oral/Recorded</option></select></label>
+              <label>Auth Date<input id="authDate" type="date" required style="width:100%;margin-top:4px" /></label>
+              <label>Reference / File ID<input id="authRef" placeholder="e.g. FORM-2026-01" style="width:100%;margin-top:4px" /></label>
+              <button class="btn success" type="submit">+ Save Authorization</button>
+            </form>
+          </div>
+
+          <div class="csv-card">
+            <div id="authTableWrap" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <!-- Templates View -->
+        <section id="templatesView" class="csv-gen" hidden>
+          <div class="csv-head">
+            <div>
+              <h2>Templates &amp; Saved Projects</h2>
+              <p class="muted">Reuse saved CSV column mappings or edit saved payment projects.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn success" id="tplNewProjBtn">+ New Project</button>
+              <button class="btn primary" id="tplGoCsvBtn">New CSV Mapping…</button>
+              <button class="btn" id="tplCloseBtn">← Dashboard</button>
+            </div>
+          </div>
+          <div class="csv-card" style="margin-bottom:14px">
+            <h3 style="margin-top:0">Saved CSV Column Mapping Templates</h3>
+            <div id="tplCsvWrap" class="table-wrap"></div>
+          </div>
+          <div class="csv-card">
+            <h3 style="margin-top:0">Saved Payment Projects</h3>
+            <div id="tplProjWrap" class="table-wrap"></div>
           </div>
         </section>
 
@@ -571,6 +766,83 @@
           <button type="submit" class="btn primary">Save Profile</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Interactive Guided Tour Modal -->
+  <div class="modal-backdrop" id="tourModal" hidden>
+    <div class="modal-card" style="max-width:640px">
+      <div class="csv-head" style="margin-bottom:10px">
+        <div>
+          <span class="badge ok" id="tourStepBadge">Step 1 of 6</span>
+          <h3 id="tourTitle" style="margin:6px 0 0">Welcome to ACH Preflight</h3>
+        </div>
+        <button class="btn" id="tourCloseBtn" type="button">✕</button>
+      </div>
+      <div style="height:6px;background:var(--border);border-radius:999px;overflow:hidden;margin-bottom:14px">
+        <div id="tourProgressBar" style="height:100%;width:16.6%;background:#16a34a;transition:width .2s ease"></div>
+      </div>
+      <div id="tourBody" style="line-height:1.55"></div>
+      <div class="csv-actions" style="justify-content:space-between;margin-top:16px">
+        <button type="button" class="btn" id="tourTryBtn">Try This Screen →</button>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn" id="tourPrevBtn">← Back</button>
+          <button type="button" class="btn primary" id="tourNextBtn">Next →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offline Remittance Notices Modal -->
+  <div class="modal-backdrop" id="remittanceModal" hidden>
+    <div class="modal-card" style="max-width:680px">
+      <div class="csv-head" style="margin-bottom:10px">
+        <div>
+          <h3 style="margin:0">Payment Remittance Notices (Offline)</h3>
+          <p class="muted" style="margin:2px 0 0;font-size:12px">Preview or save formatted payment notifications per recipient without sending any network data.</p>
+        </div>
+        <button class="btn" id="remCloseBtn" type="button">✕</button>
+      </div>
+      <label class="field-row" style="margin-bottom:10px">
+        <span>Custom Note</span>
+        <input id="remCustomNote" placeholder="e.g. Sent early due to bank holiday" />
+      </label>
+      <div id="remPreviewWrap" style="max-height:320px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--bg)"></div>
+      <div class="csv-actions" style="justify-content:flex-end;margin-top:12px">
+        <button type="button" class="btn" id="remCopyBtn">Copy Text</button>
+        <button type="button" class="btn primary" id="remSaveHtmlBtn">Save Notices (HTML)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reusable In-App Prompt Modal (works in Tauri WebView2) -->
+  <div class="modal-backdrop" id="promptModal" hidden>
+    <div class="modal-card" style="max-width:440px">
+      <div class="csv-head" style="margin-bottom:10px">
+        <h3 id="promptTitle" style="margin:0">Enter Value</h3>
+        <button class="btn" id="promptCloseBtn" type="button">✕</button>
+      </div>
+      <form id="promptForm">
+        <p id="promptDesc" class="muted" style="margin:0 0 8px;font-size:13px"></p>
+        <input id="promptInput" required style="width:100%" />
+        <div class="csv-actions" style="justify-content:flex-end;margin-top:12px">
+          <button type="button" class="btn" id="promptCancelBtn">Cancel</button>
+          <button type="submit" class="btn primary" id="promptOkBtn">Confirm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Unsaved changes guard -->
+  <div class="modal-backdrop" id="leaveModal" hidden>
+    <div class="modal-card" style="max-width:460px">
+      <h3 style="margin:0 0 6px">You have unsaved changes</h3>
+      <p id="leaveDesc" class="muted" style="margin:0 0 14px;font-size:13px">This file was edited and has not been saved as an .ach file.</p>
+      <div class="csv-actions" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn" id="leaveCancelBtn">Stay here</button>
+        <button type="button" class="btn" id="leaveDiscardBtn">Leave without saving</button>
+        <button type="button" class="btn success" id="leaveSaveBtn">Save .ach, then leave</button>
+      </div>
     </div>
   </div>
 

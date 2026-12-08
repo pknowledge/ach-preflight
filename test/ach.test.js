@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeAch, abaCheckDigit, isValidRouting, entriesToCsv, formatMoney, maskAccount } from '../src/core/ach.js';
-import { autoFixAch, parseCsv, csvToAch, mergeAchFiles, reverseAchFile, updateAchEntry, addAchEntry, updateAchRawLine, deleteAchEntry, buildPrenoteBatch, pain001ToAch, achToPain001, toAsciiSafe, SAMPLE_CSV } from '../src/core/ach-tools.js';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { analyzeAch, abaCheckDigit, isValidRouting, entriesToCsv, formatMoney, maskAccount, getFederalReserveHoliday } from '../src/core/ach.js';
+import { autoFixAch, parseCsv, csvToAch, mergeAchFiles, reverseAchFile, checkReversalEligibility, assessBatchRisk, reconcileAchFiles, remapCsvRows, updateAchEntry, addAchEntry, updateAchRawLine, deleteAchEntry, buildPrenoteBatch, pain001ToAch, achToPain001, extractReturnsAndNocs, exceptionsToCsv, buildReturnOrNocFile, toAsciiSafe, SAMPLE_CSV } from '../src/core/ach-tools.js';
+import { lookupAbaDirectory, parseFedAchDir, validateBankAccount } from '../src/core/fedach.js';
+import { appendAuditEvent, verifyAuditChain, auditToCsv } from '../src/core/audit.js';
+import { summarizeReleases } from '../scripts/download-stats.mjs';
 import { verifyLicenseKey, getTierEntitlements, hasEntitlement, toBase64Url } from '../src/core/license.js';
 import { RETURN_REASON_CODES } from '../src/core/codes.js';
 import { encryptVault, decryptVault, DEMO_PAYEES } from '../src/core/vault.js';
@@ -335,7 +342,9 @@ test('verifyLicenseKey validates Ed25519 offline keys and rejects tampered keys'
   assert.equal(ok.valid, true);
   assert.equal(ok.payload.email, 'cfo@acme.com');
 
-  const bad = await verifyLicenseKey(validKey.slice(0, -2) + 'AA', pubB64);
+  const tamperedSig = new Uint8Array(sig);
+  tamperedSig[0] ^= 0xff;
+  const bad = await verifyLicenseKey(`ACHP-${payloadB64}.${toBase64Url(tamperedSig)}`, pubB64);
   assert.equal(bad.valid, false);
 });
 
@@ -464,4 +473,234 @@ test('RETURN_REASON_CODES covers R01-R85 & C01-C13 and license entitlements enfo
   const okRes = await verifyLicenseKey(validBasic, pubB64, new Date('2026-12-06T00:00:00Z'));
   assert.equal(okRes.valid, true);
   assert.equal(okRes.entitlements.maxBatchEntries, 500);
+});
+
+test('extractReturnsAndNocs parses NOC (98) and Return (99), matches Payee Vault, and exports safe CSV', () => {
+  const pad = (s, n) => String(s ?? '').padEnd(n, ' ').slice(0, n);
+  const n9 = '9'.repeat(94);
+  const sampleRet = [
+    '101 021000021 1234567892612071200A094101' + pad('JPMORGAN CHASE', 23) + pad('ACME WIDGETS INC', 23) + pad('', 8),
+    '5220' + pad('ACME WIDGETS INC', 16) + pad('', 20) + pad('1234567890', 10) + 'COR' + pad('RET/NOC', 10) + '261207261207   1021000020000001',
+    '621021000021' + pad('000123456789', 17) + '0000000000' + pad('EMP0001', 15) + pad('JANE DOE', 22) + '  1021000020000001',
+    '798C01021000020000001' + pad('', 6) + '02100002' + pad('NEW ACCT 000999888777', 44) + '021000020000001',
+    '626111000614' + pad('9876543210', 17) + '0001983200' + pad('EMP0002', 15) + pad('JOHN SMITH', 22) + '  1021000020000002',
+    '799R01021000020000002' + pad('', 6) + '02100002' + pad('INSUFFICIENT FUNDS', 44) + '021000020000002',
+    '82200000040013200063000001983200000000000000' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '021000020000001',
+    '9000001000001000000040013200063000001983200000000000000' + pad('', 39),
+    n9, n9,
+  ].join('\r\n') + '\r\n';
+
+  const { items } = extractReturnsAndNocs(sampleRet, DEMO_PAYEES);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].kind, 'NOC');
+  assert.equal(items[0].reasonCode, 'C01');
+  assert.equal(items[0].matchedPayeeId, 'p1');
+  assert.equal(items[1].kind, 'Return');
+  assert.equal(items[1].reasonCode, 'R01');
+  assert.equal(items[1].matchedPayeeId, 'p2');
+
+  const csv = exceptionsToCsv(items, { maskAccounts: true });
+  assert.match(csv, /"NOC","C01"/);
+  assert.match(csv, /"Return","R01"/);
+  assert.match(csv, /•{4,}/);
+});
+
+test('FedACH directory lookup, FedACHdir.txt parsing, and offline bank account validation', () => {
+  const chase = lookupAbaDirectory('021000021');
+  assert.equal(chase.found, true);
+  assert.match(chase.name, /JPMORGAN CHASE/i);
+
+  const customTxt = '011000028O0110000150001010000000000' + 'CUSTOM BANK OF TEST'.padEnd(36, ' ') + 'BOSTON'.padEnd(20, ' ') + 'MA\n';
+  const customDir = parseFedAchDir(customTxt);
+  const custom = lookupAbaDirectory('011000028', customDir);
+  assert.equal(custom.found, true);
+  assert.equal(custom.name, 'CUSTOM BANK OF TEST');
+
+  const okAcct = validateBankAccount({ routing: '021000021', account: '000999888777', txCode: '22' });
+  assert.equal(okAcct.valid, true);
+  assert.equal(okAcct.errors.length, 0);
+
+  const badAcct = validateBankAccount({ routing: '021000029', account: '12', txCode: '99' });
+  assert.equal(badAcct.valid, false);
+  assert.ok(badAcct.errors.length >= 3);
+});
+
+test('hash-chained audit log detects tampering and exports safe CSV', async () => {
+  let log = await appendAuditEvent([], { action: 'VALIDATE', target: 'payroll.ach', summary: '2 entries, 0 errors' });
+  log = await appendAuditEvent(log, { action: 'EXPORT_ACH', target: 'payroll.ach', summary: 'Exported clean file' });
+
+  const ok = await verifyAuditChain(log);
+  assert.equal(ok.valid, true);
+  assert.equal(ok.count, 2);
+
+  const tampered = log.map((e, idx) => (idx === 0 ? { ...e, summary: '=HYPERLINK("evil")' } : { ...e }));
+  const broken = await verifyAuditChain(tampered);
+  assert.equal(broken.valid, false);
+  assert.equal(broken.brokenAt, 1);
+
+  const csv = auditToCsv(log);
+  assert.match(csv, /"VALIDATE","desktop-user","payroll.ach"/);
+});
+
+test('buildReturnOrNocFile generates valid 94-char NOC and Return files', () => {
+  const nocText = buildReturnOrNocFile({
+    kind: 'NOC',
+    reasonCode: 'C01',
+    routing: '021000021',
+    account: '000123456789',
+    receiverName: 'JANE DOE',
+    correctedData: 'NEW ACCT 000999888777',
+  });
+  const nocCheck = analyzeAch(nocText);
+  assert.equal(nocCheck.summary.errors, 0);
+  const parsedNoc = extractReturnsAndNocs(nocText, DEMO_PAYEES);
+  assert.equal(parsedNoc.items.length, 1);
+  assert.equal(parsedNoc.items[0].kind, 'NOC');
+  assert.equal(parsedNoc.items[0].reasonCode, 'C01');
+
+  const retText = buildReturnOrNocFile({
+    kind: 'RETURN',
+    reasonCode: 'R01',
+    routing: '111000614',
+    account: '9876543210',
+    receiverName: 'JOHN SMITH',
+    amountCents: 1983200,
+    transactionCode: '26',
+  });
+  const retCheck = analyzeAch(retText);
+  assert.equal(retCheck.summary.errors, 0);
+  const parsedRet = extractReturnsAndNocs(retText, DEMO_PAYEES);
+  assert.equal(parsedRet.items.length, 1);
+  assert.equal(parsedRet.items[0].kind, 'Return');
+  assert.equal(parsedRet.items[0].reasonCode, 'R01');
+});
+
+test('ach-preflight CLI validates files with JSON output and ABA lookup', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ach-cli-'));
+  const achFile = path.join(tmpDir, 'valid.ach');
+  fs.writeFileSync(achFile, buildAch(validPayrollSpec()).join('\r\n') + '\r\n', 'utf8');
+
+  const outJson = execFileSync(process.execPath, ['bin/ach-preflight-cli.js', 'validate', achFile, '--json'], {
+    cwd: path.resolve('.'),
+    encoding: 'utf8',
+  });
+  const parsed = JSON.parse(outJson);
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.files[0].summary.errors, 0);
+
+  const abaOut = execFileSync(process.execPath, ['bin/ach-preflight-cli.js', 'aba', '021000021', '--json'], {
+    cwd: path.resolve('.'),
+    encoding: 'utf8',
+  });
+  const abaParsed = JSON.parse(abaOut);
+  assert.equal(abaParsed.found, true);
+  assert.match(abaParsed.name, /JPMORGAN CHASE/i);
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('Federal Reserve banking holidays and SEC-specific (WEB/TEL/POP) rules are flagged', () => {
+  assert.equal(getFederalReserveHoliday(new Date(Date.UTC(2026, 11, 25))), 'Christmas Day');
+  assert.equal(getFederalReserveHoliday(new Date(Date.UTC(2026, 6, 3))), 'Independence Day'); // July 4, 2026 is Saturday -> observed Fri July 3
+  assert.equal(getFederalReserveHoliday(new Date(Date.UTC(2026, 6, 6))), null);
+
+  const pad = (s, n) => String(s ?? '').padEnd(n, ' ').slice(0, n);
+  const n9 = '9'.repeat(94);
+  const webMissingType = [
+    '101 021000021 1234567892612241200A094101' + pad('CHASE', 23) + pad('ACME', 23) + pad('', 8),
+    '5225' + pad('ACME', 16) + pad('', 20) + pad('1234567890', 10) + 'WEB' + pad('ONLINE PMT', 10) + '261224261225   1021000020000001',
+    '627021000021' + pad('000123456789', 17) + '0000010000' + pad('INV1', 15) + pad('JANE DOE', 22) + '  0021000020000001',
+    '82250000010002100002000000010000000000000000' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '021000020000001',
+    '9000001000001000000010002100002000000010000000000000000' + pad('', 39),
+    n9, n9, n9, n9, n9,
+  ].join('\r\n') + '\r\n';
+
+  const res = analyzeAch(webMissingType);
+  assert.ok(codes(res, 'warning').includes('EFFECTIVE_HOLIDAY'));
+  assert.ok(codes(res, 'warning').includes('WEB_PAYMENT_TYPE'));
+});
+
+test('checkReversalEligibility enforces 5-banking-day window and permitted reasons', () => {
+  const achText = buildAch(validPayrollSpec()).join('\r\n') + '\r\n';
+  const stale = checkReversalEligibility(achText, {
+    reason: 'DUPLICATE_ENTRY',
+    today: new Date(Date.UTC(2030, 0, 15)),
+  });
+  assert.equal(stale.eligible, false);
+  assert.ok(stale.maxBankingDays > 5);
+  assert.ok(stale.warnings.some((w) => /5 banking days/i.test(w)));
+
+  const badReason = checkReversalEligibility(achText, {
+    reason: 'NOT_ALLOWED',
+    today: new Date(Date.UTC(2026, 0, 1)),
+  });
+  assert.equal(badReason.eligible, false);
+  assert.ok(badReason.warnings.some((w) => /permitted reversal reason/i.test(w)));
+});
+
+test('assessBatchRisk flags large amounts, bank-detail changes vs Vault, and new high-amount payees', () => {
+  const pad = (s, n) => String(s ?? '').padEnd(n, ' ').slice(0, n);
+  const n9 = '9'.repeat(94);
+  const riskyAch = [
+    '101 021000021 1234567892612071200A094101' + pad('CHASE', 23) + pad('ACME', 23) + pad('', 8),
+    '5220' + pad('ACME', 16) + pad('', 20) + pad('1234567890', 10) + 'PPD' + pad('PAYROLL', 10) + '261207261207   1021000020000001',
+    // Matches DEMO_PAYEES p1 (JANE DOE, EMP0001) but with a CHANGED account number + $30,000.00 amount
+    '622021000021' + pad('999888777666', 17) + '0003000000' + pad('EMP0001', 15) + pad('JANE DOE', 22) + '  0021000020000001',
+    // New/unmatched payee with $6,000.00
+    '622021000021' + pad('555444333222', 17) + '0000600000' + pad('NEW99', 15) + pad('BRAND NEW VENDOR', 22) + '  0021000020000002',
+    '82200000020004200004000000000000000003600000' + pad('1234567890', 10) + pad('', 19) + pad('', 6) + '021000020000001',
+    '9000001000001000000020004200004000000000000000003600000' + pad('', 39),
+    n9, n9, n9, n9,
+  ].join('\r\n') + '\r\n';
+
+  const risk = assessBatchRisk(riskyAch, DEMO_PAYEES);
+  const rCodes = risk.indicators.map((i) => i.code);
+  assert.ok(rCodes.includes('RISK_LARGE_AMOUNT'));
+  assert.ok(rCodes.includes('RISK_BANK_CHANGE'));
+  assert.ok(rCodes.includes('RISK_NEW_PAYEE_HIGH_AMT'));
+});
+
+test('reconcileAchFiles matches submitted entries against Return/NOC exceptions and remapCsvRows applies templates', () => {
+  const submitted = buildAch(validPayrollSpec()).join('\r\n') + '\r\n';
+  const parsedSub = analyzeAch(submitted);
+  const firstEntry = parsedSub.batches[0].entries[0];
+
+  const retText = buildReturnOrNocFile({
+    kind: 'RETURN',
+    reasonCode: 'R01',
+    routing: firstEntry.routing,
+    account: firstEntry.dfiAccountNumber,
+    receiverName: firstEntry.receiverName,
+    amountCents: firstEntry.amountCents,
+    originalTrace: firstEntry.traceNumber,
+  });
+  const { items } = extractReturnsAndNocs(retText, DEMO_PAYEES);
+  const rec = reconcileAchFiles(submitted, items);
+  assert.equal(rec.totalSubmitted, parsedSub.summary.entryCount);
+  assert.equal(rec.returnedCount, 1);
+  assert.equal(rec.settledCount, parsedSub.summary.entryCount - 1);
+  assert.equal(rec.unmatchedExceptionCount, 0);
+
+  const remapped = remapCsvRows([{ 'Employee Name': 'Alice', 'Pay': '100.00' }], { name: 'Employee Name', amount: 'Pay' });
+  assert.equal(remapped[0].name, 'Alice');
+  assert.equal(remapped[0].amount, '100.00');
+});
+
+test('summarizeReleases counts only installer assets, per platform, across releases', () => {
+  const releases = [
+    { tag_name: 'v0.1.1', draft: false, assets: [
+      { name: 'ACH.Preflight_0.1.1_x64-setup.exe', download_count: 12 },
+      { name: 'ACH.Preflight_0.1.1_universal.dmg', download_count: 3 },
+      { name: 'ACH.Preflight_0.1.1_amd64.deb', download_count: 1 },
+      { name: 'latest.json', download_count: 999 },
+      { name: 'ACH.Preflight_0.1.1_x64-setup.exe.sig', download_count: 500 },
+    ] },
+    { tag_name: 'v0.1.0', draft: true, assets: [{ name: 'ACH.Preflight_0.1.0_x64-setup.exe', download_count: 5 }] },
+  ];
+  const s = summarizeReleases(releases);
+  assert.equal(s.total, 21);
+  assert.deepEqual(s.byPlatform, { windows: 17, macos: 3, linux: 1, other: 0 });
+  assert.equal(s.assets[0].file, 'ACH.Preflight_0.1.1_x64-setup.exe');
+  assert.equal(s.assets.length, 4);
+  assert.deepEqual(summarizeReleases(null), { total: 0, byPlatform: { windows: 0, macos: 0, linux: 0, other: 0 }, assets: [] });
 });

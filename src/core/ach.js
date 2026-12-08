@@ -46,6 +46,52 @@ export function parseYYMMDD(yymmdd) {
   return d;
 }
 
+/**
+ * Return the US Federal Reserve banking holiday name if `d` (UTC Date) is a holiday, else null.
+ * @param {Date} d
+ * @returns {string|null}
+ */
+export function getFederalReserveHoliday(d) {
+  if (!(d instanceof Date) || Number.isNaN(d.getTime())) return null;
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + 1;
+  const day = d.getUTCDate();
+  const dow = d.getUTCDay();
+  const ymd = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
+  const fixedObserved = (month, date, label) => {
+    const raw = new Date(Date.UTC(y, month - 1, date));
+    const wd = raw.getUTCDay();
+    if (wd === 6) raw.setUTCDate(date - 1);
+    else if (wd === 0) raw.setUTCDate(date + 1);
+    return raw.toISOString().slice(0, 10) === ymd ? label : null;
+  };
+  const nthWeekday = (month, weekday, nth, label) => {
+    const first = new Date(Date.UTC(y, month - 1, 1)).getUTCDay();
+    const target = 1 + ((weekday - first + 7) % 7) + (nth - 1) * 7;
+    return m === month && day === target ? label : null;
+  };
+  const lastMonday = (month, label) => {
+    const lastDay = new Date(Date.UTC(y, month, 0));
+    const offset = (lastDay.getUTCDay() - 1 + 7) % 7;
+    return m === month && day === lastDay.getUTCDate() - offset ? label : null;
+  };
+
+  return (
+    fixedObserved(1, 1, "New Year's Day") ||
+    nthWeekday(1, 1, 3, 'Martin Luther King Jr. Day') ||
+    nthWeekday(2, 1, 3, "Washington's Birthday") ||
+    lastMonday(5, 'Memorial Day') ||
+    fixedObserved(6, 19, 'Juneteenth National Independence Day') ||
+    fixedObserved(7, 4, 'Independence Day') ||
+    nthWeekday(9, 1, 1, 'Labor Day') ||
+    nthWeekday(10, 1, 2, 'Columbus Day') ||
+    fixedObserved(11, 11, 'Veterans Day') ||
+    (m === 11 && dow === 4 && day >= 22 && day <= 28 ? 'Thanksgiving Day' : null) ||
+    fixedObserved(12, 25, 'Christmas Day')
+  );
+}
+
 /** @param {number} cents */
 export function formatMoney(cents) {
   if (!Number.isFinite(cents)) return '—';
@@ -326,6 +372,8 @@ function validateBatchHeader(batch, ln, add, result, opts) {
     batch.effectiveDate = eff;
     const dow = eff.getUTCDay();
     if (dow === 0 || dow === 6) add('warning', 'EFFECTIVE_WEEKEND', `Effective Entry Date ${eff.toISOString().slice(0, 10)} falls on a weekend; it will settle on the next banking day.`, ln, F('effectiveEntryDate'));
+    const fedHoliday = getFederalReserveHoliday(eff);
+    if (fedHoliday) add('warning', 'EFFECTIVE_HOLIDAY', `Effective Entry Date ${eff.toISOString().slice(0, 10)} is a Federal Reserve banking holiday (${fedHoliday}); settlement will shift to the next banking day.`, ln, F('effectiveEntryDate'));
     const created = result.fileHeader ? parseYYMMDD(result.fileHeader.raw.fileCreationDate) : null;
     if (created && eff < created) add('warning', 'EFFECTIVE_PAST', `Effective Entry Date ${eff.toISOString().slice(0, 10)} is before the file creation date; the bank will treat it as stale-dated.`, ln, F('effectiveEntryDate'));
     const today = opts.today;
@@ -380,6 +428,16 @@ function validateEntry(e, batch, ln, add, layout, traceSeen) {
   }
 
   if (!e.receiverName && sec !== 'IAT') add('warning', 'RECEIVER_NAME', 'Receiver name is blank.', ln, F('receiverName'));
+
+  // SEC-specific field & compliance checks
+  const disc = (e.raw.discretionaryData || '').trim().toUpperCase();
+  if (sec === 'WEB' && disc !== 'R' && disc !== 'S') {
+    add('warning', 'WEB_PAYMENT_TYPE', `WEB entries must set Payment Type Code "R" (recurring) or "S" (single) in Discretionary Data (found "${disc || 'blank'}").`, ln, F('discretionaryData'));
+  } else if (sec === 'TEL' && disc !== 'R' && disc !== 'S') {
+    add('warning', 'TEL_PAYMENT_TYPE', `TEL entries must set Payment Type Code "R" (recurring) or "S" (single) in Discretionary Data (found "${disc || 'blank'}").`, ln, F('discretionaryData'));
+  } else if ((sec === 'POP' || sec === 'ARC' || sec === 'BOC') && !(e.identificationNumber || '').trim()) {
+    add('warning', 'CHECK_SERIAL_MISSING', `${sec} entries require a Check Serial Number in the Identification field.`, ln, F('identificationNumber'));
+  }
 
   if (!/^[01]$/.test(e.raw.addendaIndicator)) add('error', 'ADDENDA_INDICATOR', `Addenda Record Indicator "${e.raw.addendaIndicator}" must be 0 or 1.`, ln, F('addendaIndicator'));
   if (tc && tc.kind === 'zero' && e.raw.addendaIndicator !== '1') add('error', 'ZERO_NEEDS_ADDENDA', 'Zero-dollar remittance entries must carry an addenda record.', ln, F('addendaIndicator'));

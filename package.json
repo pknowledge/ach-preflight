@@ -3,9 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "ach-preflight": "./bin/ach-preflight-cli.js"
+  },
   "description": "Offline ACH (NACHA-formatted) file viewer and pre-flight validator.",
   "scripts": {
     "test": "node --test test/*.test.js",
+    "cli": "node bin/ach-preflight-cli.js",
     "samples": "node scripts/make-samples.js",
     "tauri": "tauri",
     "dev": "tauri dev",

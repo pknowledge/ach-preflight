@@ -6,8 +6,8 @@ import {
   FILE_HEADER, BATCH_HEADER, ENTRY_DETAIL, ENTRY_DETAIL_CTX,
   BATCH_CONTROL, FILE_CONTROL, extract,
 } from './layouts.js';
-import { TRANSACTION_CODES } from './codes.js';
-import { splitRecords, abaCheckDigit, isValidRouting, formatMoney } from './ach.js';
+import { TRANSACTION_CODES, RETURN_REASON_CODES } from './codes.js';
+import { splitRecords, analyzeAch, abaCheckDigit, isValidRouting, formatMoney, maskAccount, parseYYMMDD, getFederalReserveHoliday } from './ach.js';
 
 const HASH_MOD = 10_000_000_000;
 const pad = (s, n) => String(s ?? '').padEnd(n, ' ').slice(0, n);
@@ -548,7 +548,68 @@ const REVERSAL_TX_MAP = {
  * @param {string} text
  * @returns {{text: string, flippedCount: number}}
  */
-export function reverseAchFile(text) {
+export const REVERSAL_REASONS = {
+  DUPLICATE_FILE: 'Duplicate file transmitted',
+  DUPLICATE_ENTRY: 'Duplicate entry transmitted',
+  INCORRECT_RECEIVER: 'Incorrect receiver / wrong payee',
+  INCORRECT_ACCOUNT: 'Incorrect account number',
+  INCORRECT_AMOUNT: 'Incorrect dollar amount',
+  INCORRECT_DATE: 'Earlier than intended effective date',
+};
+
+function countBankingDaysBetween(fromDate, toDate) {
+  if (!(fromDate instanceof Date) || !(toDate instanceof Date)) return 0;
+  const start = Date.UTC(fromDate.getUTCFullYear(), fromDate.getUTCMonth(), fromDate.getUTCDate());
+  const end = Date.UTC(toDate.getUTCFullYear(), toDate.getUTCMonth(), toDate.getUTCDate());
+  if (end <= start) return 0;
+  let days = 0;
+  const cur = new Date(start);
+  while (cur.getTime() < end) {
+    cur.setUTCDate(cur.getUTCDate() + 1);
+    const dow = cur.getUTCDay();
+    if (dow !== 0 && dow !== 6 && !getFederalReserveHoliday(cur)) days++;
+  }
+  return days;
+}
+
+/**
+ * Evaluate NACHA reversal eligibility (5-banking-day window + permitted reason).
+ * @param {string} text
+ * @param {{ reason?: string, today?: Date }} [opts]
+ */
+export function checkReversalEligibility(text, opts = {}) {
+  const res = analyzeAch(text);
+  const today = opts.today || new Date();
+  const reason = opts.reason || '';
+  /** @type {string[]} */
+  const warnings = [];
+  if (reason && !REVERSAL_REASONS[reason]) {
+    warnings.push(`"${reason}" is not a standard NACHA-permitted reversal reason.`);
+  }
+  let maxBankingDays = 0;
+  for (const b of res.batches) {
+    const eff = parseYYMMDD(b.header?.raw?.effectiveEntryDate || '');
+    if (!eff) {
+      warnings.push(`Batch ${b.header?.batchNumber || ''}: missing or invalid original Effective Entry Date.`);
+      continue;
+    }
+    const bd = countBankingDaysBetween(eff, today);
+    if (bd > maxBankingDays) maxBankingDays = bd;
+    if (bd > 5) {
+      warnings.push(`Batch ${b.header?.batchNumber || ''}: ${bd} banking days have elapsed since ${eff.toISOString().slice(0, 10)} (NACHA reversals must generally be available within 5 banking days).`);
+    }
+  }
+  return {
+    eligible: warnings.length === 0,
+    maxBankingDays,
+    warnings,
+    batchCount: res.batches.length,
+    entryCount: res.summary.entries,
+  };
+}
+
+export function reverseAchFile(text, opts = {}) {
+  const eligibility = checkReversalEligibility(text, opts);
   const { lines } = splitRecords(text);
   const out = [];
   let flippedCount = 0;
@@ -578,7 +639,7 @@ export function reverseAchFile(text) {
   }
 
   const fixed = autoFixAch(out.join('\r\n') + '\r\n');
-  return { text: fixed.text, flippedCount };
+  return { text: fixed.text, flippedCount, reason: opts.reason || 'DUPLICATE_ENTRY', eligibility };
 }
 
 /**
@@ -1012,4 +1073,325 @@ ${pmtInfXml}
     </CstmrCdtTrfInitn>
 </Document>
 `;
+}
+
+// ---------- Returns & NOC Resolution Manager ----------
+
+function suggestedReturnAction(code, kind) {
+  if (kind === 'NOC' || String(code).startsWith('C')) {
+    return 'Review corrected routing/account/code in NOC addenda and update Payee Vault within 6 banking days.';
+  }
+  if (['R01', 'R09'].includes(code)) return 'Insufficient/uncollected funds — confirm funds with payee before re-initiating.';
+  if (['R02', 'R03', 'R04', 'R12', 'R13', 'R20'].includes(code)) return 'Hold future payments and obtain updated bank account authorization from payee.';
+  if (['R05', 'R07', 'R08', 'R10', 'R11', 'R29'].includes(code)) return 'Authorization revoked/disputed — stop debits immediately and retain authorization records.';
+  if (['R14', 'R15', 'R16'].includes(code)) return 'Account frozen/deceased/OFAC — do not re-initiate; contact payee or legal representative.';
+  return 'Review reason code with your originating bank before taking any payment action.';
+}
+
+/**
+ * Extract Return (Addenda 99) and Notification of Change (Addenda 98) exceptions from a NACHA file
+ * and match affected entries against unlocked Payee Vault records (for human review).
+ * @param {string} text
+ * @param {Array<{id:string, name:string, routing:string, account:string, receiverId?:string}>} [payees]
+ */
+export function extractReturnsAndNocs(text, payees = []) {
+  const res = analyzeAch(text);
+  const items = [];
+  const norm = (s) => String(s ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
+
+  for (const b of res.batches) {
+    for (const e of b.entries) {
+      const addendas = (e.addenda || []).filter((a) => a.addendaTypeCode === '98' || a.addendaTypeCode === '99' || a.reasonCode);
+      const isReturnTx = TRANSACTION_CODES[e.transactionCode]?.kind === 'return';
+      if (!addendas.length && !isReturnTx) continue;
+
+      const list = addendas.length ? addendas : [{ addendaTypeCode: '99', reasonCode: '', detail: '' }];
+      for (const a of list) {
+        const kind = a.addendaTypeCode === '98' ? 'NOC' : 'Return';
+        const code = String(a.reasonCode || '').trim().toUpperCase();
+        const reasonText = RETURN_REASON_CODES[code] || (kind === 'NOC' ? 'Notification of Change' : 'ACH Return');
+        const eName = norm(e.receiverName);
+        const eAcct = String(e.dfiAccountNumber || '').trim();
+        const eId = norm(e.identificationNumber);
+
+        const match = payees.find((p) =>
+          (p.routing === e.routing && String(p.account || '').trim() === eAcct) ||
+          (eId && norm(p.receiverId) === eId) ||
+          (eName && norm(p.name) === eName)
+        );
+
+        items.push({
+          id: `${e.traceNumber || e.line}_${code || a.addendaTypeCode}_${items.length + 1}`,
+          kind,
+          addendaTypeCode: a.addendaTypeCode || (kind === 'NOC' ? '98' : '99'),
+          reasonCode: code || '—',
+          reasonText,
+          suggestedAction: suggestedReturnAction(code, kind),
+          receiverName: (e.receiverName || '').trim(),
+          routing: e.routing || '',
+          account: eAcct,
+          amountCents: Number(e.amountCents || 0),
+          traceNumber: (e.traceNumber || '').trim(),
+          detail: String(a.detail || a.content || '').trim(),
+          matchedPayeeId: match?.id || null,
+          matchedPayeeName: match?.name || '',
+          status: 'Open',
+          note: '',
+          importedAt: new Date().toISOString().slice(0, 10),
+        });
+      }
+    }
+  }
+  return { items, summary: res.summary };
+}
+
+/**
+ * Export Return & NOC exception records to an Excel-safe CSV.
+ * @param {ReturnType<typeof extractReturnsAndNocs>['items']} items
+ * @param {{ maskAccounts?: boolean }} [opts]
+ */
+export function exceptionsToCsv(items, opts = {}) {
+  const maskAccounts = Boolean(opts.maskAccounts);
+  const safeCell = (v) => {
+    let s = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const header = ['Type', 'Code', 'Reason', 'Status', 'Receiver', 'Matched Vault Payee', 'Routing', 'Account', 'Amount', 'Trace #', 'Suggested Action', 'Resolution Note'];
+  const rows = items.map((x) => [
+    x.kind,
+    x.reasonCode,
+    x.reasonText,
+    x.status,
+    x.receiverName,
+    x.matchedPayeeName || 'Unmatched',
+    x.routing,
+    maskAccounts ? maskAccount(x.account) : x.account,
+    (Number(x.amountCents || 0) / 100).toFixed(2),
+    x.traceNumber,
+    x.suggestedAction,
+    x.note || '',
+  ].map(safeCell).join(','));
+  return [header.map(safeCell).join(','), ...rows].join('\r\n') + '\r\n';
+}
+
+/**
+ * Generate a valid 94-character NACHA Return (799) or NOC (798 / COR) file.
+ * @param {{
+ *   kind: 'NOC'|'RETURN',
+ *   reasonCode: string,
+ *   routing: string,
+ *   account: string,
+ *   receiverName: string,
+ *   receiverId?: string,
+ *   amountCents?: number,
+ *   transactionCode?: string,
+ *   originalTrace?: string,
+ *   correctedData?: string,
+ *   companyName?: string,
+ *   companyId?: string,
+ *   originRouting?: string,
+ *   bankName?: string,
+ * }} opts
+ */
+export function buildReturnOrNocFile(opts) {
+  const isNoc = String(opts?.kind || '').toUpperCase() === 'NOC';
+  const reasonCode = toAsciiSafe(String(opts?.reasonCode || (isNoc ? 'C01' : 'R01')).toUpperCase()).slice(0, 3).padEnd(3, ' ');
+  const routing = String(opts?.routing || '021000021').replace(/\D/g, '').padStart(9, '0').slice(0, 9);
+  const rdfi8 = routing.slice(0, 8);
+  const checkDigit = routing.slice(8, 9);
+  const account = toAsciiSafe(opts?.account || '000123456789').trim();
+  const receiverName = toAsciiSafe(opts?.receiverName || 'RECEIVER NAME').toUpperCase();
+  const receiverId = toAsciiSafe(opts?.receiverId || 'ID0001').toUpperCase();
+  const amountCents = isNoc ? 0 : Math.max(0, Math.round(Number(opts?.amountCents || 0)));
+  const txCode = String(opts?.transactionCode || (isNoc ? '21' : '26')).padStart(2, '0').slice(0, 2);
+  const originRouting = String(opts?.originRouting || '021000021').replace(/\D/g, '').padStart(9, '0').slice(0, 9);
+  const odfi8 = originRouting.slice(0, 8);
+  const trace = zp(opts?.originalTrace || `${odfi8}0000001`, 15);
+  const companyName = toAsciiSafe(opts?.companyName || 'ACME WIDGETS INC').toUpperCase();
+  const companyId = toAsciiSafe(opts?.companyId || '1234567890').toUpperCase();
+  const bankName = toAsciiSafe(opts?.bankName || 'ORIGINATING BANK').toUpperCase();
+  const addendaInfo = toAsciiSafe(
+    opts?.correctedData || (isNoc ? 'NEW ACCT 000999888777' : (RETURN_REASON_CODES[reasonCode] || 'RETURNED ITEM'))
+  ).toUpperCase();
+
+  const now = new Date();
+  const yymmdd = `${String(now.getFullYear()).slice(-2)}${zp(now.getMonth() + 1, 2)}${zp(now.getDate(), 2)}`;
+  const hhmm = `${zp(now.getHours(), 2)}${zp(now.getMinutes(), 2)}`;
+
+  const isDebitTx = ['26', '27', '28', '36', '37', '38'].includes(txCode);
+  const totalDebit = isDebitTx ? amountCents : 0;
+  const totalCredit = isDebitTx ? 0 : amountCents;
+  const secCode = isNoc ? 'COR' : 'PPD';
+  const entryDesc = isNoc ? 'NOC ADVICE' : 'RETURN';
+  const addendaType = isNoc ? '98' : '99';
+  const entryHash = Number(rdfi8) % HASH_MOD;
+
+  const lines = [
+    `101 ${pad(originRouting, 9)} ${pad(companyId, 9)}${yymmdd}${hhmm}A094101${pad(bankName, 23)}${pad(companyName, 23)}${pad('', 8)}`,
+    `5200${pad(companyName, 16)}${pad('', 20)}${pad(companyId, 10)}${secCode}${pad(entryDesc, 10)}${yymmdd}${yymmdd}   1${odfi8}0000001`,
+    `6${txCode}${rdfi8}${checkDigit}${pad(account, 17)}${zp(amountCents, 10)}${pad(receiverId, 15)}${pad(receiverName, 22)}  1${trace}`,
+    `7${addendaType}${reasonCode}${trace}${pad('', 6)}${odfi8}${pad(addendaInfo, 44)}${trace}`,
+    `8200000002${zp(entryHash, 10)}${zp(totalDebit, 12)}${zp(totalCredit, 12)}${pad(companyId, 10)}${pad('', 19)}${pad('', 6)}${odfi8}0000001`,
+  ];
+
+  // File control + blocking padding to multiple of 10
+  const rawCount = lines.length + 1;
+  const blockCount = Math.ceil(rawCount / BLOCKING_FACTOR);
+  lines.push(`9000001${zp(blockCount, 6)}00000002${zp(entryHash, 10)}${zp(totalDebit, 12)}${zp(totalCredit, 12)}${pad('', 39)}`);
+  while (lines.length % BLOCKING_FACTOR !== 0) {
+    lines.push('9'.repeat(RECORD_LENGTH));
+  }
+  return lines.join('\r\n') + '\r\n';
+}
+
+/**
+ * Local 2026 Phase 2 risk indicators (advisory warnings only — does not replace bank/fraud controls).
+ * @param {string} text
+ * @param {Array<{ id?: string, name?: string, routing?: string, account?: string, receiverId?: string }>} [payees]
+ * @param {{ largeAmountCents?: number, newPayeeHighCents?: number }} [opts]
+ */
+export function assessBatchRisk(text, payees = [], opts = {}) {
+  const largeAmountCents = opts.largeAmountCents ?? 2500000; // $25,000.00
+  const newPayeeHighCents = opts.newPayeeHighCents ?? 500000; // $5,000.00
+  const res = analyzeAch(text);
+  const vaultUnlocked = Array.isArray(payees) && payees.length > 0;
+  const norm = (s) => String(s || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+  /** @type {Array<{ code: string, severity: 'warning'|'info', line: number, receiverName: string, message: string }>} */
+  const indicators = [];
+
+  for (const b of res.batches) {
+    for (const e of b.entries) {
+      const amt = Number(e.amountCents || 0);
+      const rName = (e.receiverName || '').trim();
+      const rId = (e.identificationNumber || '').trim();
+      const acct = (e.dfiAccountNumber || '').trim();
+      const routing = e.routing || '';
+
+      if (amt >= largeAmountCents) {
+        indicators.push({
+          code: 'RISK_LARGE_AMOUNT',
+          severity: 'warning',
+          line: e.line,
+          receiverName: rName,
+          message: `Unusually large entry (${formatMoney(amt)}) for ${rName || 'receiver'} — verify authorization before release.`,
+        });
+      }
+
+      if (vaultUnlocked) {
+        const byId = rId ? payees.find((p) => (p.receiverId || '').trim().toUpperCase() === rId.toUpperCase()) : null;
+        const byName = !byId && rName ? payees.find((p) => norm(p.name) === norm(rName)) : null;
+        const matched = byId || byName;
+
+        if (matched) {
+          if ((matched.routing && matched.routing !== routing) || (matched.account && matched.account.trim() !== acct)) {
+            indicators.push({
+              code: 'RISK_BANK_CHANGE',
+              severity: 'warning',
+              line: e.line,
+              receiverName: rName,
+              message: `Bank details for ${rName || matched.name} differ from Payee Vault — confirm out-of-band before sending.`,
+            });
+          }
+        } else if (amt >= newPayeeHighCents) {
+          indicators.push({
+            code: 'RISK_NEW_PAYEE_HIGH_AMT',
+            severity: 'warning',
+            line: e.line,
+            receiverName: rName,
+            message: `New/unmatched payee "${rName || 'unknown'}" with ${formatMoney(amt)} — verify bank account ownership.`,
+          });
+        }
+      }
+    }
+  }
+
+  return {
+    indicators,
+    disclaimer: 'Advisory local risk indicators only; does not guarantee fraud detection or full NACHA compliance.',
+  };
+}
+
+/**
+ * Reconcile a submitted ACH file against imported Return/NOC exception items.
+ * Matches by original trace number first, then routing + receiver name + amount.
+ * @param {string} submittedText
+ * @param {ReturnType<typeof extractReturnsAndNocs>['items']} exceptions
+ */
+export function reconcileAchFiles(submittedText, exceptions = []) {
+  const res = analyzeAch(submittedText);
+  const norm = (s) => String(s || '').trim().toUpperCase();
+  /** @type {Array<{ line: number, receiverName: string, routing: string, amountCents: number, traceNumber: string, status: 'Settled'|'Returned'|'NOC', reasonCode: string }>} */
+  const entries = [];
+  const matchedExceptionIds = new Set();
+
+  for (const b of res.batches) {
+    for (const e of b.entries) {
+      const trace = (e.traceNumber || '').trim();
+      const routing = e.routing || '';
+      const rName = norm(e.receiverName);
+      const amt = Number(e.amountCents || 0);
+
+      const ex = (exceptions || []).find((x) => {
+        if (trace && x.traceNumber && trace === x.traceNumber.trim()) return true;
+        return x.routing === routing && norm(x.receiverName) === rName && Number(x.amountCents || 0) === amt;
+      });
+
+      if (ex) {
+        matchedExceptionIds.add(ex.id);
+        entries.push({
+          line: e.line,
+          receiverName: (e.receiverName || '').trim(),
+          routing,
+          amountCents: amt,
+          traceNumber: trace,
+          status: ex.kind === 'NOC' ? 'NOC' : 'Returned',
+          reasonCode: ex.reasonCode || '',
+        });
+      } else {
+        entries.push({
+          line: e.line,
+          receiverName: (e.receiverName || '').trim(),
+          routing,
+          amountCents: amt,
+          traceNumber: trace,
+          status: 'Settled',
+          reasonCode: '',
+        });
+      }
+    }
+  }
+
+  const settledCount = entries.filter((x) => x.status === 'Settled').length;
+  const returnedCount = entries.filter((x) => x.status === 'Returned').length;
+  const nocCount = entries.filter((x) => x.status === 'NOC').length;
+  const unmatchedExceptions = (exceptions || []).filter((x) => !matchedExceptionIds.has(x.id));
+
+  return {
+    totalSubmitted: entries.length,
+    settledCount,
+    returnedCount,
+    nocCount,
+    unmatchedExceptionCount: unmatchedExceptions.length,
+    entries,
+  };
+}
+
+/**
+ * Remap parsed CSV rows using a saved column mapping template.
+ * @param {Array<Record<string, string>>} rows
+ * @param {Record<string, string>} mapping targetField -> sourceColumnHeader
+ */
+export function remapCsvRows(rows, mapping = {}) {
+  return (rows || []).map((row) => {
+    /** @type {Record<string, string>} */
+    const out = { ...row };
+    for (const [targetKey, srcCol] of Object.entries(mapping)) {
+      if (srcCol && Object.prototype.hasOwnProperty.call(row, srcCol)) {
+        out[targetKey] = row[srcCol];
+      }
+    }
+    return out;
+  });
 }

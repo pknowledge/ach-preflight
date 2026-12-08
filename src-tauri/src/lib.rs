@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 const ALLOWED_EXTENSIONS: &[&str] = &[
-    "ach", "txt", "dat", "nacha", "csv", "html", "xml", "achproj", "achvault",
+    "ach", "txt", "dat", "nacha", "csv", "html", "xml", "json", "achproj", "achvault",
 ];
 const MAX_FILE_BYTES: u64 = 200 * 1024 * 1024;
 
@@ -11,10 +11,22 @@ fn validate_path(raw: &str) -> Result<PathBuf, String> {
     if trimmed.is_empty() {
         return Err("File path cannot be empty.".into());
     }
+    if trimmed.contains('\0') {
+        return Err("Invalid null byte in file path.".into());
+    }
+    // Block Windows Alternate Data Streams (e.g. file.txt:stream)
+    if trimmed.get(2..).map_or(false, |rest| rest.contains(':')) {
+        return Err("Alternate data streams are not allowed.".into());
+    }
     let path = Path::new(trimmed);
     for comp in path.components() {
         if matches!(comp, Component::ParentDir) {
             return Err("Parent directory traversal ('..') is not allowed.".into());
+        }
+    }
+    if let Ok(sym) = fs::symlink_metadata(path) {
+        if sym.file_type().is_symlink() {
+            return Err("Symbolic links are not allowed.".into());
         }
     }
     let ext = path

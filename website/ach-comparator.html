@@ -16,6 +16,15 @@
     gtag('js', new Date());
     gtag('config', 'G-6LGBBY1H49');
   </script>
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ACH Preflight" />
+  <meta property="og:title" content="Free ACH File Comparator (Compare Two NACHA Files) — ACH Preflight" />
+  <meta property="og:description" content="Compare two NACHA .ach payroll or vendor files side-by-side in your browser to see added, removed, and changed payment amounts or routing numbers." />
+  <meta property="og:url" content="https://achpreflight.com/ach-comparator.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Free ACH File Comparator (Compare Two NACHA Files) — ACH Preflight" />
+  <meta name="twitter:description" content="Compare two NACHA .ach payroll or vendor files side-by-side in your browser to see added, removed, and changed payment amounts or routing numbers." />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Free ACH File Comparator (Compare Two NACHA Files)","url":"https://achpreflight.com/ach-comparator.html","description":"Compare two NACHA .ach payroll or vendor files side-by-side in your browser to see added, removed, and changed payment amounts or routing numbers.","applicationCategory":"FinanceApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"ACH Preflight","url":"https://achpreflight.com"}}</script>
 </head>
 <body>
   <header class="nav">
@@ -171,5 +180,6 @@
     document.getElementById('fileA').addEventListener('change', async (ev) => { const f = ev.target.files?.[0]; if (f) inpA.value = await f.text(); });
     document.getElementById('fileB').addEventListener('change', async (ev) => { const f = ev.target.files?.[0]; if (f) inpB.value = await f.text(); });
   </script>
+<script src="track.js" defer></script>
 </body>
 </html>
